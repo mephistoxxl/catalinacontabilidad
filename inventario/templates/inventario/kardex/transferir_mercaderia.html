@@ -1,0 +1,118 @@
+{% extends "inventario/comun/base.html" %}
+{% block content %}
+<div class="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-2">
+    <div class="max-w-3xl mx-auto mt-4">
+        
+        <!-- Messages Section -->
+        {% if messages %}
+            <div class="mb-3">
+                {% for message in messages %}
+                    <div class="bg-white rounded-lg shadow-md p-3 border-l-4 {% if message.tags == 'success' %}border-green-500 bg-green-50{% elif message.tags == 'error' %}border-red-500 bg-red-50{% elif message.tags == 'warning' %}border-yellow-500 bg-yellow-50{% else %}border-blue-500 bg-blue-50{% endif %}">
+                        <div class="flex items-center">
+                            <div class="ml-3">
+                                <p class="text-xs font-medium {% if message.tags == 'success' %}text-green-800{% elif message.tags == 'error' %}text-red-800{% elif message.tags == 'warning' %}text-yellow-800{% else %}text-blue-800{% endif %}">
+                                    {{ message }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden">
+            <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex items-center">
+                <div class="bg-blue-100 p-2 rounded-full mr-3">
+                    <i class="fas fa-exchange-alt text-blue-600"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-900">Transferencia de Mercadería</h2>
+                    <p class="text-xs text-gray-500">Mueva inventario entre diferentes bodegas del negocio</p>
+                </div>
+            </div>
+            
+            <div class="p-5">
+                <form method="post" id="formTransferencia">
+                    {% csrf_token %}
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <!-- Origen -->
+                        <div class="bg-red-50 p-4 rounded-lg border border-red-100 relative">
+                            <span class="absolute top-0 right-0 bg-red-100 text-red-800 text-xs font-bold px-2 py-1 rounded-bl-lg rounded-tr-lg">SALIDA</span>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">Bodega Origen *</label>
+                            <select name="bodega_origen" id="bodega_origen" class="w-full border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm" required>
+                                <option value="">Seleccione el origen...</option>
+                                {% for b in bodegas %}
+                                    <option value="{{ b.id }}">{{ b.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <!-- Destino -->
+                        <div class="bg-green-50 p-4 rounded-lg border border-green-100 relative">
+                            <span class="absolute top-0 right-0 bg-green-100 text-green-800 text-xs font-bold px-2 py-1 rounded-bl-lg rounded-tr-lg">ENTRADA</span>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">Bodega Destino *</label>
+                            <select name="bodega_destino" id="bodega_destino" class="w-full border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm" required>
+                                <option value="">Seleccione el destino...</option>
+                                {% for b in bodegas %}
+                                    <option value="{{ b.id }}">{{ b.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- Producto y Detalles -->
+                    <div class="space-y-4 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Producto a Transferir *</label>
+                            <select name="producto_id" id="producto_id" class="w-full border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm select2-simple" required>
+                                <option value="">Busque un producto...</option>
+                                {% for p in productos %}
+                                    <option value="{{ p.id }}">{{ p.codigo }} - {{ p.descripcion }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Cantidad *</label>
+                                <input type="number" step="0.01" name="cantidad" id="cantidad" class="w-full border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm" required min="0.01">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Motivo / Referencia</label>
+                                <input type="text" name="motivo" placeholder="Ej. Reabastecimiento local norte" class="w-full border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                        <a href="{% url 'inventario:panel' %}" class="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 text-decoration-none">
+                            <i class="fas fa-times mr-1"></i> Cancelar
+                        </a>
+                        <button type="submit" id="btn-submit" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors">
+                            <i class="fas fa-check-circle mr-1"></i> Confirmar Transferencia
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('formTransferencia').addEventListener('submit', function(e) {
+        var origen = document.getElementById('bodega_origen').value;
+        var destino = document.getElementById('bodega_destino').value;
+        
+        if (origen === destino) {
+            e.preventDefault();
+            alert('La bodega de origen y destino no pueden ser la misma.');
+        } else {
+            // Deshabilitar el botón para evitar doble envío
+            document.getElementById('btn-submit').innerHTML = '<i class="fa fa-spinner fa-spin mr-1"></i> Procesando...';
+            document.getElementById('btn-submit').disabled = true;
+        }
+    });
+</script>
+{% endblock %}

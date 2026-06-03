@@ -1,0 +1,88 @@
+{% extends "inventario/comun/base.html" %}
+{% block content %}
+<div class="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-2">
+    <div class="max-w-3xl mx-auto mt-4">
+        
+        <!-- Messages -->
+        {% if messages %}
+            <div class="mb-3">
+                {% for message in messages %}
+                    <div class="bg-white rounded-lg shadow-md p-3 border-l-4 {% if message.tags == 'success' %}border-green-500 bg-green-50{% elif message.tags == 'error' %}border-red-500 bg-red-50{% else %}border-blue-500 bg-blue-50{% endif %}">
+                        <p class="text-xs font-medium text-gray-800">{{ message }}</p>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden">
+            <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex items-center">
+                <div class="bg-yellow-100 p-2 rounded-full mr-3">
+                    <i class="fas fa-sliders-h text-yellow-600"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-900">Ajuste Manual de Inventario</h2>
+                    <p class="text-xs text-gray-500">Registre entradas o salidas por mermas, devoluciones, inventario inicial, etc.</p>
+                </div>
+            </div>
+            
+            <div class="p-5">
+                <form method="post" id="formAjuste">
+                    {% csrf_token %}
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">Tipo de Ajuste *</label>
+                            <select name="tipo" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 text-sm bg-gray-50" required>
+                                <option value="INGRESO">Ingreso a Bodega (Suma stock)</option>
+                                <option value="EGRESO">Egreso de Bodega (Resta stock)</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">Bodega Afectada *</label>
+                            <select name="bodega_id" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 text-sm" required>
+                                {% for b in bodegas %}
+                                    <option value="{{ b.id }}">{{ b.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-4 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Producto *</label>
+                            <select name="producto_id" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 text-sm select2-simple" required>
+                                <option value="">Busque un producto...</option>
+                                {% for p in productos %}
+                                    <option value="{{ p.id }}">{{ p.codigo }} - {{ p.descripcion }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Cantidad *</label>
+                                <input type="number" step="0.01" name="cantidad" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 text-sm" required min="0.01">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Motivo / Detalle *</label>
+                                <input type="text" name="motivo" placeholder="Ej. Merma por producto dañado" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 text-sm" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                        <a href="{% url 'inventario:panel' %}" class="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 text-decoration-none">
+                            <i class="fas fa-times mr-1"></i> Cancelar
+                        </a>
+                        <button type="submit" onclick="this.innerHTML='<i class=\'fa fa-spinner fa-spin mr-1\'></i> Procesando...'" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700">
+                            <i class="fas fa-save mr-1"></i> Confirmar Ajuste
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

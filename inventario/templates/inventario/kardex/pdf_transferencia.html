@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Transferencia {{ movimiento.id }}</title>
+    <style>
+        @page { size: A4; margin: 2cm; }
+        body { font-family: 'Helvetica', 'Arial', sans-serif; font-size: 12pt; color: #333; }
+        .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
+        .title { font-size: 18pt; font-weight: bold; margin-bottom: 5px; }
+        .subtitle { font-size: 10pt; color: #666; }
+        .info-box { width: 100%; margin-bottom: 20px; border: 1px solid #ccc; padding: 10px; border-radius: 5px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; font-size: 10pt; }
+        th { background-color: #f2f2f2; font-weight: bold; }
+        .text-right { text-align: right; }
+        .footer { margin-top: 50px; text-align: center; font-size: 9pt; color: #888; }
+        .signature-box { width: 45%; display: inline-block; text-align: center; margin-top: 60px; }
+        .signature-line { border-top: 1px solid #000; margin: 0 20px; padding-top: 5px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="title">{{ empresa.nombre_comercial }}</div>
+        <div class="subtitle">RUC: {{ empresa.ruc }} | COMPROBANTE DE TRANSFERENCIA DE MERCADERÍA</div>
+    </div>
+    
+    <div class="info-box">
+        <table style="border: none;">
+            <tr>
+                <td style="border: none; width: 50%;"><strong>No. Documento:</strong> TR-{{ movimiento.id|stringformat:"06d" }}</td>
+                <td style="border: none; width: 50%;"><strong>Fecha y Hora:</strong> {{ movimiento.fecha|date:"d/m/Y H:i" }}</td>
+            </tr>
+            <tr>
+                <td style="border: none;"><strong>Bodega Origen (Sale):</strong> {{ movimiento.bodega_origen.nombre }}</td>
+                <td style="border: none;"><strong>Bodega Destino (Entra):</strong> {{ movimiento.bodega_destino.nombre }}</td>
+            </tr>
+            <tr>
+                <td style="border: none;" colspan="2"><strong>Motivo / Referencia:</strong> {{ movimiento.referencia }}</td>
+            </tr>
+            <tr>
+                <td style="border: none;" colspan="2"><strong>Usuario Responsable:</strong> {{ movimiento.usuario_responsable }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <h3>Detalle de Ítems Transferidos</h3>
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 15%;">Código</th>
+                <th style="width: 55%;">Descripción del Producto</th>
+                <th style="width: 15%; text-align: right;">Cantidad</th>
+                <th style="width: 15%; text-align: right;">Costo Ref.</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for det in detalles %}
+            <tr>
+                <td>{{ det.producto.codigo }}</td>
+                <td>{{ det.producto.descripcion }}</td>
+                <td class="text-right">{{ det.cantidad|floatformat:2 }}</td>
+                <td class="text-right">${{ det.costo_unitario|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div style="margin-top: 80px; width: 100%; text-align: center;">
+        <div class="signature-box">
+            <div class="signature-line">Entregado por (Origen)</div>
+        </div>
+        <div class="signature-box">
+            <div class="signature-line">Recibido por (Destino)</div>
+        </div>
+    </div>
+
+    <div class="footer">
+        Generado automáticamente por Catalina Contable el {% now "d/m/Y H:i" %}
+    </div>
+</body>
+</html>

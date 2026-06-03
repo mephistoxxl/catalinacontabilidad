@@ -585,6 +585,14 @@ class Producto(models.Model):
         default=False,
         help_text='Si está marcado, se descontará del inventario al facturar'
     )
+    maneja_lotes = models.BooleanField(
+        default=False,
+        help_text='Si está marcado, exigirá lote y caducidad'
+    )
+    es_kit = models.BooleanField(
+        default=False,
+        help_text='Si está marcado, es un combo/receta'
+    )
     categoria = models.CharField(max_length=20, choices=decisiones)
     iva = models.CharField(max_length=10, choices=tiposIVA)
     costo_actual = models.DecimalField(max_digits=9, decimal_places=2, blank=True, null=True, default=0)
@@ -4881,6 +4889,96 @@ class ConfiguracionGuiaRemision(models.Model):
         return config
 
 
+# ========== MODELOS DE INVENTARIO AVANZADO (MULTIBODEGA Y KÁRDEX) ==========
+class Bodega(models.Model):
+    empresa = models.ForeignKey('Empresa', on_delete=models.CASCADE, related_name='bodegas')
+    nombre = models.CharField(max_length=150)
+    direccion = models.CharField(max_length=300, blank=True, null=True)
+    responsable = models.CharField(max_length=150, blank=True, null=True)
+    activa = models.BooleanField(default=True)
+    es_principal = models.BooleanField(default=False, help_text="Bodega por defecto")
+    
+    objects = TenantManager()
+    _unsafe_objects = models.Manager()
+
+    class Meta:
+        verbose_name = "Bodega"
+        verbose_name_plural = "Bodegas"
+        
+    def __str__(self):
+        return f"{self.nombre} ({self.empresa.razon_social})"
+
+class ProductoBodega(models.Model):
+    empresa = models.ForeignKey('Empresa', on_delete=models.CASCADE, related_name='productos_bodega')
+    producto = models.ForeignKey('Producto', on_delete=models.CASCADE, related_name='stock_bodegas')
+    bodega = models.ForeignKey(Bodega, on_delete=models.CASCADE, related_name='stock_productos')
+    stock_actual = models.IntegerField(default=0)
+    
+    objects = TenantManager()
+    _unsafe_objects = models.Manager()
+
+    class Meta:
+        verbose_name = "Stock por Bodega"
+        verbose_name_plural = "Stocks por Bodega"
+        unique_together = ('producto', 'bodega')
+
+    def __str__(self):
+        return f"{self.producto.descripcion} - {self.bodega.nombre}: {self.stock_actual}"
+
+class MovimientoInventario(models.Model):
+    TIPO_CHOICES = [
+        ('INGRESO', 'Ingreso'),
+        ('EGRESO', 'Egreso'),
+        ('TRANSFERENCIA', 'Transferencia')
+    ]
+    MOTIVO_CHOICES = [
+        ('COMPRA', 'Compra a Proveedor'),
+        ('VENTA', 'Venta a Cliente'),
+        ('AJUSTE_POS', 'Ajuste Positivo'),
+        ('AJUSTE_NEG', 'Ajuste Negativo'),
+        ('DEVOLUCION', 'Devolución'),
+        ('TRANSFER_OUT', 'Salida por Transferencia'),
+        ('TRANSFER_IN', 'Ingreso por Transferencia'),
+        ('INICIAL', 'Inventario Inicial')
+    ]
+    empresa = models.ForeignKey('Empresa', on_delete=models.CASCADE, related_name='movimientos_inventario')
+    fecha = models.DateTimeField(default=timezone.now)
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES)
+    motivo = models.CharField(max_length=20, choices=MOTIVO_CHOICES)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    bodega_origen = models.ForeignKey(Bodega, on_delete=models.CASCADE, related_name='movimientos_salida', null=True, blank=True)
+    bodega_destino = models.ForeignKey(Bodega, on_delete=models.CASCADE, related_name='movimientos_entrada', null=True, blank=True)
+    observacion = models.TextField(blank=True, null=True)
+    referencia = models.CharField(max_length=100, blank=True, null=True, help_text="Ej: Número de factura o guía")
+
+    objects = TenantManager()
+    _unsafe_objects = models.Manager()
+
+    class Meta:
+        verbose_name = "Movimiento de Inventario"
+        verbose_name_plural = "Movimientos de Inventario"
+
+    def __str__(self):
+        return f"{self.tipo} - {self.motivo} - {self.fecha.strftime('%d/%m/%Y')}"
+
+class DetalleMovimiento(models.Model):
+    empresa = models.ForeignKey('Empresa', on_delete=models.CASCADE, related_name='detalles_movimientos')
+    movimiento = models.ForeignKey(MovimientoInventario, on_delete=models.CASCADE, related_name='detalles')
+    producto = models.ForeignKey('Producto', on_delete=models.CASCADE)
+    cantidad = models.IntegerField()
+    costo_unitario = models.DecimalField(max_digits=10, decimal_places=4, default=0)
+    saldo_posterior = models.IntegerField(help_text="Stock resultante en la bodega afectada después del movimiento")
+
+    objects = TenantManager()
+    _unsafe_objects = models.Manager()
+
+    class Meta:
+        verbose_name = "Detalle de Movimiento"
+        verbose_name_plural = "Detalles de Movimiento"
+
+    def __str__(self):
+        return f"{self.producto.descripcion} - Cant: {self.cantidad}"
+
 # ========== MODELO PARA RESETEO DE CONTRASEÑA ==========
 class PasswordResetToken(models.Model):
     """
@@ -4918,6 +5016,39 @@ class PasswordResetToken(models.Model):
     def __str__(self):
         return f"Token para {self.usuario.username} - {'Usado' if self.used else 'Activo'}"
 
+
+
+# ------------------------------- LOTE DE CADUCIDAD ------------------------------------------------
+class Lote(models.Model):
+    empresa = models.ForeignKey('Empresa', on_delete=models.CASCADE)
+    producto = models.ForeignKey('Producto', on_delete=models.CASCADE, related_name='lotes')
+    numero_lote = models.CharField(max_length=100)
+    fecha_caducidad = models.DateField()
+    fecha_elaboracion = models.DateField(null=True, blank=True)
+    activo = models.BooleanField(default=True)
+    
+    objects = TenantManager()
+    _unsafe_objects = models.Manager()
+
+    def __str__(self):
+        return f"Lote {self.numero_lote} ({self.producto.descripcion})"
+
+class LoteBodega(models.Model):
+    lote = models.ForeignKey(Lote, on_delete=models.CASCADE, related_name='existencias')
+    bodega = models.ForeignKey('Bodega', on_delete=models.CASCADE)
+    stock_actual = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+
+    def __str__(self):
+        return f"{self.lote.numero_lote} en {self.bodega.nombre}: {self.stock_actual}"
+
+# ------------------------------- KITS Y RECETAS ------------------------------------------------
+class ComponenteKit(models.Model):
+    kit = models.ForeignKey('Producto', on_delete=models.CASCADE, related_name='componentes')
+    producto_hijo = models.ForeignKey('Producto', on_delete=models.CASCADE, related_name='es_componente_de')
+    cantidad = models.DecimalField(max_digits=10, decimal_places=4)
+
+    def __str__(self):
+        return f"{self.cantidad} x {self.producto_hijo.descripcion} (en {self.kit.descripcion})"
 
 # Importar modelos de planes
 from .models_planes import Plan, EmpresaPlan, HistorialPlan

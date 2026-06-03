@@ -95,10 +95,12 @@ class ProductoFormulario(forms.ModelForm):
 
     class Meta:
         model = Producto
-        fields = ['codigo', 'codigo_barras', 'descripcion', 'precio', 'precio2', 'categoria', 'tiene_inventario', 'disponible', 'iva', 'costo_actual', 'imagen']
+        fields = ['codigo', 'codigo_barras', 'descripcion', 'precio', 'precio2', 'categoria', 'tiene_inventario', 'maneja_lotes', 'es_kit', 'disponible', 'iva', 'costo_actual', 'imagen']
         labels = {
             'descripcion': 'Descripción',
             'tiene_inventario': '¿Tiene inventario?',
+            'maneja_lotes': '¿Maneja Lotes (Caducidad)?',
+            'es_kit': '¿Es un Kit/Combo?',
             'disponible': 'Disponible',
             'iva': 'I.V.A:',
             'costo_actual': 'Costo actual:',
@@ -110,6 +112,8 @@ class ProductoFormulario(forms.ModelForm):
             'descripcion': forms.TextInput(attrs={'placeholder': 'Descripción', 'id': 'descripcion', 'class': 'form-control'}),
             'categoria': forms.Select(attrs={'class': 'form-control', 'id': 'categoria'}),
             'tiene_inventario': forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'tiene_inventario'}),
+            'maneja_lotes': forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'maneja_lotes'}),
+            'es_kit': forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'es_kit'}),
             'disponible': forms.NumberInput(attrs={'placeholder': 'Cantidad disponible', 'id': 'disponible', 'class': 'form-control', 'step': '1', 'min': '0', 'required': False}),
             'costo_actual': forms.NumberInput(attrs={'placeholder': 'Costo actual', 'id': 'costo_actual', 'class': 'form-control', 'step': '0.01', 'min': '0'}),
             'imagen': forms.FileInput(attrs={'class': 'form-control', 'id': 'imagen', 'accept': 'image/*'}),
@@ -2144,3 +2148,15 @@ class ServicioFormulario(forms.ModelForm):
     class Meta:
         model = Servicio
         fields = ['codigo', 'descripcion', 'iva', 'precio1', 'precio2', 'activo']
+
+from .models import Bodega
+
+class BodegaForm(forms.ModelForm):
+    class Meta:
+        model = Bodega
+        fields = ['nombre', 'direccion', 'activa']
+        widgets = {
+            'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre de la bodega'}),
+            'direccion': forms.Textarea(attrs={'class': 'form-control', 'placeholder': 'Dirección física', 'rows': 2}),
+            'activa': forms.CheckboxInput(attrs={'class': 'form-check-input'})
+        }

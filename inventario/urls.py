@@ -36,6 +36,7 @@ urlpatterns = [
     path('importarProductos', views.ImportarProductos.as_view(), name='importarProductos'),
     path('exportarProductos', views.ExportarProductos.as_view(), name='exportarProductos'),
     path('editarProducto/<int:p>', views.EditarProducto.as_view(), name='editarProducto'),
+    path('configurar-kit/<int:pk>/', views.ConfigurarKit.as_view(), name='configurar_kit'),
 
     # Proveedores
     path('listarProveedores', views.ListarProveedores.as_view(), name='listarProveedores'),
@@ -251,6 +252,17 @@ urlpatterns = [
         ),
         name='password_reset_complete',
     ),
+
+    # Bodegas
+    path('bodegas/', views.ListarBodegas.as_view(), name='listar_bodegas'),
+    path('bodegas/crear/', views.AgregarBodega.as_view(), name='crear_bodega'),
+    path('bodegas/editar/<int:pk>/', views.EditarBodega.as_view(), name='editar_bodega'),
+    
+    # Kardex y Transferencias
+    path('kardex/', views.VisorKardex.as_view(), name='visor_kardex'),
+    path('transferir-mercaderia/', views.TransferirMercaderia.as_view(), name='transferir_mercaderia'),
+    path('ajuste-inventario/', views.AjusteInventario.as_view(), name='ajuste_inventario'),
+    path('transferencia/<int:pk>/pdf/', views.descargar_pdf_transferencia, name='pdf_transferencia'),
 ]
 
 # Servir archivos de medios en desarrollo

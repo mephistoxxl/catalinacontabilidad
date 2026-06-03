@@ -271,6 +271,12 @@
                                                             <i class="fa fa-eye mr-2 text-green-500 text-sm"></i>
                                                             <span>Ver</span>
                                                         </a>
+                                                        {% if fila.es_kit %}
+                                                        <a href="{% url 'inventario:configurar_kit' fila.id %}" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900 no-underline" style="text-decoration: none !important; color: #111827 !important;">
+                                                            <i class="fa fa-cogs mr-2 text-purple-500 text-sm"></i>
+                                                            <span>Configurar Receta</span>
+                                                        </a>
+                                                        {% endif %}
                                                         <div class="border-t border-gray-100"></div>
                                                         <button onclick="abrir_modal_eliminacion('{% url 'inventario:eliminar' 'producto' fila.id %}')" class="flex items-center w-full text-left px-4 py-2 text-sm text-red-700 hover:bg-red-50 hover:text-red-900 no-underline" style="text-decoration: none !important; border: none; background: transparent;">
                                                             <i class="fa fa-trash mr-2 text-red-500 text-sm"></i>

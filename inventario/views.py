@@ -3768,6 +3768,7 @@ class EmitirFactura(LoginRequiredMixin, View):
                 
                 print(f"💰 Precios personalizados recibidos: {precios_personalizados}")
                 
+                movimiento_venta = None
                 for idx, (codigo, cantidad_str) in enumerate(zip(codigos, cantidades)):
                     cantidad = int(cantidad_str)
                     
@@ -3853,11 +3854,43 @@ class EmitirFactura(LoginRequiredMixin, View):
                     
                     # ✅ DESCONTAR INVENTARIO: Solo si el producto tiene_inventario=True
                     if producto and getattr(producto, 'tiene_inventario', False):
+                        from inventario.models import Bodega, ProductoBodega, MovimientoInventario, DetalleMovimiento
+                        from django.utils import timezone
+                        
+                        bodega_origen = Bodega.objects.filter(empresa=empresa, es_principal=True).first()
+                        if not bodega_origen:
+                            bodega_origen, _ = Bodega.objects.get_or_create(empresa=empresa, es_principal=True, defaults={'nombre': 'Bodega Principal'})
+
+                        prod_bodega, _ = ProductoBodega.objects.get_or_create(empresa=empresa, producto=producto, bodega=bodega_origen, defaults={'stock_actual': producto.disponible or 0})
+                        
+                        prod_bodega.stock_actual -= cantidad
+                        prod_bodega.save()
+                        
+                        if not movimiento_venta:
+                            movimiento_venta = MovimientoInventario.objects.create(
+                                empresa=empresa,
+                                fecha=timezone.now(),
+                                tipo='EGRESO',
+                                motivo='VENTA',
+                                bodega_origen=bodega_origen,
+                                referencia=f"Factura {factura.establecimiento}-{factura.punto_emision}-{factura.secuencia}"
+                            )
+                        
+                        DetalleMovimiento.objects.create(
+                            empresa=empresa,
+                            movimiento=movimiento_venta,
+                            producto=producto,
+                            cantidad=cantidad,
+                            costo_unitario=producto.costo_actual or Decimal('0.00'),
+                            saldo_posterior=prod_bodega.stock_actual
+                        )
+                        
                         if producto.disponible is None:
                             producto.disponible = 0
                         producto.disponible -= cantidad
                         producto.save()
-                        print(f"   📦 Inventario actualizado: {producto.codigo} - Stock restante: {producto.disponible}")
+                        
+                        print(f"   📦 Inventario actualizado en {bodega_origen.nombre}: {producto.codigo} - Stock restante: {prod_bodega.stock_actual}")
                     elif producto:
                         print(f"   ℹ️ Producto {producto.codigo} no controla inventario - no se descuenta")
                     
@@ -4215,6 +4248,7 @@ class DetallesFactura(LoginRequiredMixin, View):
 
                 # Procesar cada producto
                 errores = []  # Inicializar la lista de errores
+                movimiento_venta = None
                 for idx, (codigo, cantidad_str) in enumerate(zip(codigos, cantidades)):
                     producto = Producto.objects.filter(empresa_id=factura.empresa_id, codigo=codigo).first()
                     servicio = Servicio.objects.filter(empresa_id=factura.empresa_id, codigo=codigo).first()
@@ -4375,11 +4409,44 @@ class DetallesFactura(LoginRequiredMixin, View):
                     
                     # ✅ DESCONTAR INVENTARIO: Solo si el producto tiene_inventario=True
                     if producto and getattr(producto, 'tiene_inventario', False):
+                        from inventario.models import Bodega, ProductoBodega, MovimientoInventario, DetalleMovimiento
+                        from django.utils import timezone
+                        
+                        # Ojo, en DetallesFactura usamos 'factura.empresa'
+                        bodega_origen = Bodega.objects.filter(empresa=factura.empresa, es_principal=True).first()
+                        if not bodega_origen:
+                            bodega_origen, _ = Bodega.objects.get_or_create(empresa=factura.empresa, es_principal=True, defaults={'nombre': 'Bodega Principal'})
+
+                        prod_bodega, _ = ProductoBodega.objects.get_or_create(empresa=factura.empresa, producto=producto, bodega=bodega_origen, defaults={'stock_actual': producto.disponible or 0})
+                        
+                        prod_bodega.stock_actual -= cantidad
+                        prod_bodega.save()
+                        
+                        if not movimiento_venta:
+                            movimiento_venta = MovimientoInventario.objects.create(
+                                empresa=factura.empresa,
+                                fecha=timezone.now(),
+                                tipo='EGRESO',
+                                motivo='VENTA',
+                                bodega_origen=bodega_origen,
+                                referencia=f"Factura {factura.establecimiento}-{factura.punto_emision}-{factura.secuencia}"
+                            )
+                        
+                        DetalleMovimiento.objects.create(
+                            empresa=factura.empresa,
+                            movimiento=movimiento_venta,
+                            producto=producto,
+                            cantidad=cantidad,
+                            costo_unitario=producto.costo_actual or Decimal('0.00'),
+                            saldo_posterior=prod_bodega.stock_actual
+                        )
+                        
                         if producto.disponible is None:
                             producto.disponible = 0
                         producto.disponible -= cantidad
                         producto.save()
-                        logger.info(f"   📦 Inventario actualizado: {producto.codigo} - Stock restante: {producto.disponible}")
+                        
+                        logger.info(f"   📦 Inventario actualizado en {bodega_origen.nombre}: {producto.codigo} - Stock restante: {prod_bodega.stock_actual}")
                     elif producto:
                         logger.info(f"   ℹ️ Producto {producto.codigo} no controla inventario - no se descuenta")
                     
@@ -11274,3 +11341,260 @@ def _generar_clave_acceso_temporal(guia):
     if dv in (10,11):
         dv = 1
     return clave_sin_dv + str(dv)
+
+
+# ==========================================
+# VISTAS PARA ADMINISTRACIÓN DE BODEGAS
+# ==========================================
+from .forms import BodegaForm
+
+class ListarBodegas(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+    
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            messages.error(request, 'Seleccione una empresa primero.')
+            return redirect('inventario:panel')
+            
+        bodegas = Bodega.objects.filter(empresa_id=empresa_id).order_by('-es_principal', 'nombre')
+        contexto = complementarContexto({'bodegas': bodegas}, request.user)
+        return render(request, 'inventario/bodega/listar_bodegas.html', contexto)
+
+class AgregarBodega(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+    
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            return redirect('inventario:panel')
+            
+        form = BodegaForm()
+        contexto = complementarContexto({'form': form, 'titulo': 'Agregar Nueva Bodega'}, request.user)
+        return render(request, 'inventario/bodega/agregar_bodega.html', contexto)
+        
+    def post(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        form = BodegaForm(request.POST)
+        if form.is_valid():
+            bodega = form.save(commit=False)
+            bodega.empresa_id = empresa_id
+            bodega.save()
+            messages.success(request, 'Bodega agregada exitosamente.')
+            return redirect('inventario:listar_bodegas')
+            
+        contexto = complementarContexto({'form': form, 'titulo': 'Agregar Nueva Bodega'}, request.user)
+        return render(request, 'inventario/bodega/agregar_bodega.html', contexto)
+
+class EditarBodega(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+    
+    def get(self, request, pk):
+        empresa_id = request.session.get('empresa_activa')
+        bodega = get_object_or_404(Bodega, pk=pk, empresa_id=empresa_id)
+        form = BodegaForm(instance=bodega)
+        contexto = complementarContexto({'form': form, 'bodega': bodega, 'titulo': 'Editar Bodega'}, request.user)
+        return render(request, 'inventario/bodega/agregar_bodega.html', contexto)
+        
+    def post(self, request, pk):
+        empresa_id = request.session.get('empresa_activa')
+        bodega = get_object_or_404(Bodega, pk=pk, empresa_id=empresa_id)
+        form = BodegaForm(request.POST, instance=bodega)
+        
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Bodega actualizada exitosamente.')
+            return redirect('inventario:listar_bodegas')
+            
+        contexto = complementarContexto({'form': form, 'bodega': bodega, 'titulo': 'Editar Bodega'}, request.user)
+        return render(request, 'inventario/bodega/agregar_bodega.html', contexto)
+
+
+# ==========================================
+# VISTOR DE KÁRDEX
+# ==========================================
+from django.db.models import Q
+
+class VisorKardex(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+    
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            messages.error(request, 'Seleccione una empresa primero.')
+            return redirect('inventario:panel')
+            
+        producto_id = request.GET.get('producto_id')
+        bodega_id = request.GET.get('bodega_id')
+        fecha_inicio = request.GET.get('fecha_inicio')
+        fecha_fin = request.GET.get('fecha_fin')
+        
+        movimientos = DetalleMovimiento.objects.filter(movimiento__empresa_id=empresa_id).select_related('movimiento', 'producto', 'movimiento__bodega_origen', 'movimiento__bodega_destino')
+        
+        if producto_id:
+            movimientos = movimientos.filter(producto_id=producto_id)
+        if bodega_id:
+            movimientos = movimientos.filter(
+                Q(movimiento__bodega_origen_id=bodega_id) | Q(movimiento__bodega_destino_id=bodega_id)
+            )
+        if fecha_inicio:
+            movimientos = movimientos.filter(movimiento__fecha__date__gte=fecha_inicio)
+        if fecha_fin:
+            movimientos = movimientos.filter(movimiento__fecha__date__lte=fecha_fin)
+            
+        movimientos = movimientos.order_by('-movimiento__fecha', '-id')[:500]
+        productos = Producto.objects.filter(empresa_id=empresa_id, tiene_inventario=True)
+        bodegas = Bodega.objects.filter(empresa_id=empresa_id)
+        
+        contexto = complementarContexto({
+            'movimientos': movimientos,
+            'productos': productos,
+            'bodegas': bodegas,
+            'producto_id': int(producto_id) if producto_id else '',
+            'bodega_id': int(bodega_id) if bodega_id else '',
+            'fecha_inicio': fecha_inicio or '',
+            'fecha_fin': fecha_fin or ''
+        }, request.user)
+        
+        return render(request, 'inventario/kardex/visor_kardex.html', contexto)
+
+
+# ==========================================
+# TRANSFERENCIAS Y AJUSTES MANUALES
+# ==========================================
+from django.http import HttpResponse
+from django.db import transaction
+from decimal import Decimal
+
+class TransferirMercaderia(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+    
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            return redirect('inventario:panel')
+            
+        bodegas = Bodega.objects.filter(empresa_id=empresa_id, activa=True)
+        productos = Producto.objects.filter(empresa_id=empresa_id, tiene_inventario=True)
+        
+        contexto = complementarContexto({'bodegas': bodegas, 'productos': productos}, request.user)
+        return render(request, 'inventario/kardex/transferir_mercaderia.html', contexto)
+        
+    def post(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        origen_id = request.POST.get('bodega_origen')
+        destino_id = request.POST.get('bodega_destino')
+        producto_id = request.POST.get('producto_id')
+        cantidad = float(request.POST.get('cantidad', 0))
+        motivo = request.POST.get('motivo', 'Transferencia manual')
+        
+        if origen_id == destino_id:
+            messages.error(request, 'La bodega de origen y destino no pueden ser la misma.')
+            return redirect('inventario:transferir_mercaderia')
+            
+        if cantidad <= 0:
+            messages.error(request, 'La cantidad debe ser mayor a cero.')
+            return redirect('inventario:transferir_mercaderia')
+            
+        try:
+            with transaction.atomic():
+                prod_origen, _ = ProductoBodega.objects.get_or_create(producto_id=producto_id, bodega_id=origen_id)
+                prod_destino, _ = ProductoBodega.objects.get_or_create(producto_id=producto_id, bodega_id=destino_id)
+                
+                if prod_origen.stock_actual < cantidad:
+                    messages.error(request, f'Stock insuficiente en origen.')
+                    return redirect('inventario:transferir_mercaderia')
+                    
+                # Crear cabecera
+                mov = MovimientoInventario.objects.create(
+                    empresa_id=empresa_id,
+                    bodega_origen_id=origen_id,
+                    bodega_destino_id=destino_id,
+                    tipo='TRANSFERENCIA',
+                    motivo='TRANSFERENCIA',
+                    referencia=motivo,
+                    usuario_responsable=request.user.usuario
+                )
+                
+                # Actualizar stock
+                prod_origen.stock_actual -= cantidad
+                prod_origen.save()
+                
+                prod_destino.stock_actual += cantidad
+                prod_destino.save()
+                
+                producto = Producto.objects.get(id=producto_id)
+                costo_unitario = Decimal('0.00')
+                
+                DetalleMovimiento.objects.create(
+                    movimiento=mov,
+                    producto_id=producto_id,
+                    cantidad=cantidad,
+                    costo_unitario=costo_unitario,
+                    saldo_posterior=prod_origen.stock_actual
+                )
+                
+            messages.success(request, 'Transferencia realizada con éxito.')
+            return redirect('inventario:visor_kardex')
+            
+        except Exception as e:
+            messages.error(request, f'Ocurrió un error.')
+            return redirect('inventario:transferir_mercaderia')
+
+class AjusteInventario(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+    def get(self, request):
+        return HttpResponse('Vista en construccion')
+        
+def descargar_pdf_transferencia(request, pk):
+    return HttpResponse('PDF en construccion')
+
+# ----------------------------- CONFIGURAR KIT -------------------------------
+from django.http import JsonResponse
+from .models import ComponenteKit
+import json
+
+class ConfigurarKit(LoginRequiredMixin, View):
+    def get(self, request, pk):
+        empresa_id = request.session.get('empresa_id')
+        try:
+            kit = Producto.objects.get(pk=pk, empresa_id=empresa_id, es_kit=True)
+        except Producto.DoesNotExist:
+            messages.error(request, 'El producto no existe o no es un kit.')
+            return redirect('inventario:listarProductos')
+            
+        componentes = ComponenteKit.objects.filter(kit=kit).select_related('producto_hijo')
+        productos = Producto.objects.filter(empresa_id=empresa_id, es_kit=False).exclude(pk=kit.pk)
+        
+        return render(request, 'inventario/producto/configurar_kit.html', {
+            'kit': kit,
+            'componentes': componentes,
+            'productos': productos
+        })
+
+    def post(self, request, pk):
+        empresa_id = request.session.get('empresa_id')
+        try:
+            kit = Producto.objects.get(pk=pk, empresa_id=empresa_id, es_kit=True)
+        except Producto.DoesNotExist:
+            return JsonResponse({'status': 'error', 'message': 'Kit no encontrado.'})
+
+        try:
+            data = json.loads(request.body)
+            action = data.get('action')
+            
+            if action == 'add':
+                hijo_id = data.get('producto_hijo_id')
+                cantidad = data.get('cantidad')
+                hijo = Producto.objects.get(pk=hijo_id, empresa_id=empresa_id)
+                ComponenteKit.objects.create(kit=kit, producto_hijo=hijo, cantidad=cantidad)
+                return JsonResponse({'status': 'success'})
+                
+            elif action == 'remove':
+                componente_id = data.get('componente_id')
+                ComponenteKit.objects.filter(pk=componente_id, kit=kit).delete()
+                return JsonResponse({'status': 'success'})
+                
+            return JsonResponse({'status': 'error', 'message': 'Acción inválida.'})
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)})
