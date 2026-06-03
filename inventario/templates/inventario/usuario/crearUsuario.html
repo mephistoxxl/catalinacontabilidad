@@ -1,0 +1,263 @@
+{% extends "inventario/comun/base.html" %}
+
+{% block content %}
+<style>
+/* ✅ ESTILOS COMPACTOS MEJORADOS PARA INPUTS */
+input[type="text"], 
+input[type="email"], 
+input[type="password"], 
+input[type="number"], 
+input[type="tel"], 
+input[type="url"],
+select {
+    width: 100% !important;
+    padding: 3px 7px !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 4px !important;
+    font-size: 13px !important;
+    background-color: #ffffff !important;
+    transition: all 0.15s ease !important;
+    box-shadow: none !important;
+    height: 28px !important;
+    line-height: 1.3 !important;
+}
+
+/* Estados focus */
+input[type="text"]:focus, 
+input[type="email"]:focus, 
+input[type="password"]:focus, 
+input[type="number"]:focus, 
+input[type="tel"]:focus, 
+input[type="url"]:focus,
+select:focus {
+    outline: none !important;
+    border-color: #60a5fa !important;
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.1) !important;
+}
+
+/* Estados hover */
+input[type="text"]:hover, 
+input[type="email"]:hover, 
+input[type="password"]:hover, 
+input[type="number"]:hover, 
+input[type="tel"]:hover, 
+input[type="url"]:hover,
+select:hover {
+    border-color: #9ca3af !important;
+}
+
+/* Selects específicos */
+select {
+    background-image: url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23d1d5db" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6,9 12,15 18,9"></polyline></svg>') !important;
+    background-repeat: no-repeat !important;
+    background-position: right 6px center !important;
+    background-size: 14px !important;
+    padding-right: 28px !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+}
+
+/* Espaciado equilibrado */
+.space-y-4 > * + * {
+    margin-top: 0.75rem !important;
+}
+
+/* Labels equilibrados */
+label {
+    margin-bottom: 2px !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    color: #374151 !important;
+}
+
+/* Estados disabled */
+input:disabled,
+select:disabled {
+    background-color: #f9fafb !important;
+    border-color: #e5e7eb !important;
+    color: #9ca3af !important;
+    cursor: not-allowed !important;
+}
+
+/* Botón ojo: evitar que el input se achate */
+.pwd-wrapper {
+    position: relative;
+}
+.pwd-wrapper input {
+    padding-right: 30px !important;
+}
+.pwd-wrapper .eye-btn {
+    position: absolute;
+    right: 7px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #9ca3af;
+    padding: 0;
+    line-height: 1;
+}
+.pwd-wrapper .eye-btn:hover {
+    color: #4b5563;
+}
+</style>
+
+<div class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-2" style="padding-top: 4px; padding-bottom: 12px;">
+    <div class="max-w-5xl mx-auto">
+        <!-- Mensajes (si los hay) -->
+        {% if messages %}
+            <div class="mb-3">
+                {% for message in messages %}
+                    <div class="bg-white rounded-lg shadow-md p-2 border-l-4 {% if message.level == 40 %}border-yellow-500 bg-yellow-50{% else %}border-green-500 bg-green-50{% endif %}">
+                        <div class="flex items-center">
+                            <div class="flex-shrink-0">
+                                {% if message.level == 40 %}
+                                    <i class="fa fa-warning text-yellow-500 text-sm"></i>
+                                {% else %}
+                                    <i class="fa fa-check text-green-500 text-sm"></i>
+                                {% endif %}
+                            </div>
+                            <div class="ml-2">
+                                <p class="text-xs font-medium {% if message.level == 40 %}text-yellow-800{% else %}text-green-800{% endif %}">
+                                    {{ message }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- Formulario -->
+        <div class="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden mt-4">
+            <!-- Header Integrado -->
+            <div class="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <i class="fas fa-user-plus text-gray-500"></i>
+                    </div>
+                    <div class="ml-3">
+                        <h2 class="text-sm font-bold text-gray-800">Crear nuevo usuario</h2>
+                        <p class="text-gray-500 text-xs">Agregue un nuevo usuario al sistema</p>
+                    </div>
+                </div>
+            </div>
+
+            <form role="form" method="POST" onsubmit="return validarTodo('usuario')" class="p-3">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+
+                    <!-- Columna 1: Identificación y Nombre -->
+                    <div class="space-y-2">
+                        <div>
+                            <label for="{{ form.identificacion.name }}" class="block text-xs font-medium text-gray-800 mb-1">
+                                <i class="fas fa-user text-blue-600 mr-1 text-xs"></i>{{form.identificacion.label}}
+                            </label>
+                            {{form.identificacion}}
+                        </div>
+                        <div>
+                            <label for="{{ form.nombre_completo.name }}" class="block text-xs font-medium text-gray-800 mb-1">
+                                <i class="fas fa-id-badge text-blue-600 mr-1 text-xs"></i>{{form.nombre_completo.label}}
+                            </label>
+                            {{form.nombre_completo}}
+                        </div>
+                    </div>
+
+                    <!-- Columna 2: Email y Nivel -->
+                    <div class="space-y-2">
+                        <div>
+                            <label for="{{ form.email.name }}" class="block text-xs font-medium text-gray-800 mb-1">
+                                <i class="fas fa-envelope text-green-600 mr-1 text-xs"></i>{{form.email.label}}
+                            </label>
+                            {{form.email}}
+                            {% if form.email.errors %}
+                                <ul class="mt-1 space-y-0.5">
+                                    {% for error in form.email.errors %}
+                                        <li class="text-xs text-red-600">{{ error }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="{{ form.level.name }}" class="block text-xs font-medium text-gray-800 mb-1">
+                                <i class="fas fa-shield-alt text-purple-600 mr-1 text-xs"></i>{{form.level.label}}
+                            </label>
+                            {{form.level}}
+                        </div>
+                    </div>
+
+                    <!-- Columna 3: Contraseñas + checkbox link reset -->
+                    <div class="space-y-2">
+                        <!-- Contraseña con ojo -->
+                        <div>
+                            <label for="{{ form.password.name }}" class="block text-xs font-medium text-gray-800 mb-1">
+                                <i class="fas fa-lock text-red-600 mr-1 text-xs"></i>{{form.password.label}}
+                            </label>
+                            <div class="pwd-wrapper">
+                                {{form.password}}
+                                <button type="button" class="eye-btn" onclick="togglePassword('password')" tabindex="-1">
+                                    <i id="eye-password" class="fas fa-eye text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <!-- Repetir contraseña con ojo -->
+                        <div>
+                            <label for="{{ form.rep_password.name }}" class="block text-xs font-medium text-gray-800 mb-1">
+                                <i class="fas fa-lock text-red-600 mr-1 text-xs"></i>{{form.rep_password.label}}
+                            </label>
+                            <div class="pwd-wrapper">
+                                {{form.rep_password}}
+                                <button type="button" class="eye-btn" onclick="togglePassword('rep_password')" tabindex="-1">
+                                    <i id="eye-rep_password" class="fas fa-eye text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <!-- ✅ Checkbox: enviar link de cambio de contraseña (uso único) -->
+                        <div class="flex items-start gap-2 p-2 bg-blue-50 border border-blue-200 rounded-md">
+                            <div class="flex items-center pt-0.5 shrink-0">
+                                {{ form.enviar_link_reset }}
+                            </div>
+                            <label for="enviar_link_reset" class="cursor-pointer">
+                                <span class="block text-xs font-semibold text-blue-800">
+                                    <i class="fas fa-envelope-open-text mr-1 text-blue-500"></i>
+                                    Enviar link para cambiar contraseña
+                                </span>
+                                <span class="block text-xs text-blue-600 mt-0.5">
+                                    Enlace de <strong>un solo uso</strong>, expira en 1 hora.
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="flex justify-end pt-3 border-t border-gray-200 mt-3">
+                    <button type="submit" class="inline-flex items-center px-4 py-1 border border-transparent text-xs font-medium rounded-md shadow-md text-white bg-gradient-to-r from-gray-800 to-gray-900 hover:from-gray-900 hover:to-black focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-gray-500 transition-all duration-150">
+                        <i class="fa fa-save mr-2 text-xs"></i>
+                        Ingresar
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Espaciado mínimo para el footer -->
+        <div class="h-3"></div>
+    </div>
+</div>
+
+<script>
+function togglePassword(fieldId) {
+    const input = document.getElementById(fieldId);
+    const icon = document.getElementById('eye-' + fieldId);
+    if (!input || !icon) return;
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.replace('fa-eye', 'fa-eye-slash');
+    } else {
+        input.type = 'password';
+        icon.classList.replace('fa-eye-slash', 'fa-eye');
+    }
+}
+</script>
+{% endblock %}

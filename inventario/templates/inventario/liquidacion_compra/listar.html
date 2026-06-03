@@ -1,0 +1,372 @@
+{% extends "inventario/comun/base.html" %}
+{% load i18n %}
+
+{% block content %}
+<style>
+  .page-header {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    padding: 0.6rem 0.85rem;
+    border-radius: 12px;
+    margin-bottom: 0.5rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  }
+
+  .page-title {
+    color: white;
+    font-size: 0.98rem;
+    font-weight: 600;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .btn-nueva {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.75rem;
+    background: #10b981;
+    color: white !important;
+    text-decoration: none !important;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 0.75rem;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .btn-nueva:hover {
+    background: #059669;
+    transform: translateY(-1px);
+  }
+
+  .table-container {
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .modern-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .modern-table thead {
+    background: linear-gradient(to bottom, #f8fafc, #f1f5f9);
+    border-bottom: 2px solid #e2e8f0;
+  }
+
+  .modern-table thead th {
+    padding: 0.45rem 0.6rem;
+    text-align: left;
+    font-size: 0.62rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #475569;
+  }
+
+  .modern-table tbody tr {
+    border-bottom: 1px solid #f1f5f9;
+    transition: all 0.15s ease;
+  }
+
+  .modern-table tbody tr:hover {
+    background-color: #f8fafc;
+  }
+
+  .modern-table tbody td {
+    padding: 0.45rem 0.6rem;
+    font-size: 0.78rem;
+    color: #1f2937;
+  }
+
+  .badge-estado {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    font-size: 0.65rem;
+    font-weight: 500;
+    text-transform: uppercase;
+  }
+
+  .badge-borrador {
+    background-color: #fef3c7;
+    color: #92400e;
+  }
+
+  .badge-autorizado {
+    background-color: #d1fae5;
+    color: #065f46;
+  }
+
+  .badge-error {
+    background-color: #fee2e2;
+    color: #991b1b;
+  }
+
+  .text-right {
+    text-align: right;
+  }
+
+  .text-muted {
+    color: #64748b;
+  }
+
+  .font-mono {
+    font-family: ui-monospace, monospace;
+    font-size: 0.72rem;
+  }
+
+  /* Dropdown overlay panel (Liquidaciones) */
+  .liquidacion-dropdown-wrapper .dropdown-panel {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 0.25rem;
+    z-index: 50;
+    width: 11rem;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    overflow: hidden;
+  }
+
+  .liquidacion-dropdown-wrapper .action-icon {
+    width: 14px;
+    text-align: center;
+  }
+
+  .pagination-link,
+  .pagination-link:hover,
+  .pagination-link:focus {
+    text-decoration: none !important;
+  }
+</style>
+
+<div class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-2" style="min-height: auto;">
+  <div class="container mx-auto" style="padding-bottom: 4px;">
+    <div class="table-container">
+      <div class="px-3 py-2 border-b border-gray-200">
+        <div class="flex items-center justify-between flex-wrap gap-4">
+          <div class="flex items-center gap-2">
+            <i class="fa fa-file-text-o text-gray-700"></i>
+            <h1 class="text-base font-semibold text-gray-900 m-0">{% trans "Liquidaciones de Compra" %}</h1>
+          </div>
+          <a href="{% url 'inventario:liquidaciones_compra_crear' %}" class="btn-nueva">
+            <i class="fa fa-plus"></i>
+            <span>{% trans "Nueva Liquidación" %}</span>
+          </a>
+        </div>
+      </div>
+
+      {% if liquidaciones %}
+      <div class="overflow-x-auto overflow-y-visible" style="min-height: 250px;">
+        <table class="modern-table">
+          <thead>
+            <tr>
+              <th>{% trans "Fecha" %}</th>
+              <th>{% trans "Serie" %}</th>
+              <th>{% trans "Secuencia" %}</th>
+              <th>{% trans "Proveedor" %}</th>
+              <th class="text-right">{% trans "Importe Total" %}</th>
+              <th>{% trans "Estado" %}</th>
+              <th class="text-right">{% trans "Acciones" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for liquidacion in liquidaciones %}
+            <tr>
+              <td>
+                <span class="text-muted">
+                  <i class="fa fa-calendar-o" style="margin-right: 0.25rem;"></i>
+                  {{ liquidacion.fecha_emision|date:"d/m/Y" }}
+                </span>
+              </td>
+              <td>
+                <span class="font-mono">
+                  {{ liquidacion.establecimiento|stringformat:"03d" }}-{{ liquidacion.punto_emision|stringformat:"03d" }}
+                </span>
+              </td>
+              <td>
+                <span class="font-mono">{{ liquidacion.secuencia|stringformat:"09d" }}</span>
+              </td>
+              <td>
+                <div style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                  <strong>{{ liquidacion.proveedor.razon_social_proveedor }}</strong>
+                </div>
+                <div class="text-muted" style="font-size: 0.75rem;">
+                  {{ liquidacion.proveedor.identificacion_proveedor }}
+                </div>
+              </td>
+              <td class="text-right">
+                <strong style="color: #059669; font-size: 0.875rem;">
+                  ${{ liquidacion.importe_total|floatformat:2 }}
+                </strong>
+              </td>
+              <td>
+                {% if liquidacion.estado == 'BORRADOR' %}
+                <span class="badge-estado badge-borrador">
+                  <i class="fa fa-pencil" style="margin-right: 0.25rem;"></i>
+                  Borrador
+                </span>
+                {% elif liquidacion.estado == 'AUTORIZADO' or liquidacion.estado == 'AUTORIZADA' or liquidacion.estado_sri == 'AUTORIZADO' or liquidacion.estado_sri == 'AUTORIZADA' %}
+                <span class="badge-estado badge-autorizado">
+                  <i class="fa fa-check-circle" style="margin-right: 0.25rem;"></i>
+                  Autorizada
+                </span>
+                {% else %}
+                <span class="badge-estado badge-error">
+                  <i class="fa fa-exclamation-triangle" style="margin-right: 0.25rem;"></i>
+                  {{ liquidacion.get_estado_display }}
+                </span>
+                {% endif %}
+              </td>
+              <td class="text-right">
+                <div class="relative inline-block text-left liquidacion-dropdown-wrapper">
+                  <button type="button" class="inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-2 py-1 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-indigo-500" onclick="liquidacionesToggleDropdown(this,'{{ forloop.counter }}')">
+                    {% trans "Acciones" %}
+                    <i class="fa fa-chevron-down ml-1 -mr-0.5 h-3 w-3"></i>
+                  </button>
+                  <div class="dropdown-panel hidden" id="liquidaciones-dropdown-panel-{{ forloop.counter }}">
+                    <div class="py-1">
+                      <a href="{% url 'inventario:liquidaciones_compra_ver' liquidacion.id %}" class="flex items-center px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-100 hover:text-gray-900" style="text-decoration:none;">
+                        <i class="fa fa-eye mr-2 text-blue-500 action-icon"></i>
+                        <span>{% trans "Ver" %}</span>
+                      </a>
+                      {% if liquidacion.estado_sri != 'AUTORIZADA' and liquidacion.estado_sri != 'AUTORIZADO' %}
+                      <form method="post" action="{% url 'inventario:autorizar_liquidacion_compra' liquidacion.id %}" class="m-0">
+                        {% csrf_token %}
+                        <button type="submit" class="flex items-center w-full text-left px-3 py-1.5 text-xs text-green-700 hover:bg-green-50 hover:text-green-900 border-none bg-transparent cursor-pointer" style="text-decoration:none;">
+                          <i class="fa fa-paper-plane mr-2 text-green-500 action-icon"></i>
+                          <span>{% trans "Enviar SRI" %}</span>
+                        </button>
+                      </form>
+                      {% endif %}
+                      {% if liquidacion.clave_acceso %}
+                      <form method="post" action="{% url 'inventario:consultar_estado_liquidacion_compra' liquidacion.id %}" class="m-0">
+                        {% csrf_token %}
+                        <button type="submit" class="flex items-center w-full text-left px-3 py-1.5 text-xs text-blue-700 hover:bg-blue-50 hover:text-blue-900 border-none bg-transparent cursor-pointer" style="text-decoration:none;">
+                          <i class="fa fa-refresh mr-2 text-blue-500 action-icon"></i>
+                          <span>{% trans "Consultar SRI" %}</span>
+                        </button>
+                      </form>
+                      <div class="border-t border-gray-100"></div>
+                      {% endif %}
+                      <a href="#" class="flex items-center px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700" style="text-decoration:none;">
+                        <i class="fa fa-file-pdf-o mr-2 text-red-500 action-icon"></i>
+                        <span>{% trans "PDF" %}</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if is_paginated %}
+      <div class="flex flex-col sm:flex-row justify-between items-center mt-2 pt-2 pb-1 pr-2 border-t border-gray-200 space-y-2 sm:space-y-0">
+        <div class="flex items-center space-x-2">
+          <span class="text-xs text-gray-600">{% trans "Mostrando" %}</span>
+          <span class="text-xs font-medium text-gray-900">{{ page_obj.start_index }}-{{ page_obj.end_index }}</span>
+          <span class="text-xs text-gray-600">{% trans "de" %}</span>
+          <span class="text-xs font-medium text-gray-900">{{ page_obj.paginator.count }}</span>
+          <span class="text-xs text-gray-600">{% trans "liquidaciones" %}</span>
+        </div>
+
+        <div class="flex items-center space-x-1">
+          {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}" class="pagination-link inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 text-xs font-medium rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200 border border-gray-300">
+            <i class="fa fa-chevron-left mr-1 text-xs"></i>
+            {% trans "Anterior" %}
+          </a>
+          {% else %}
+          <span class="inline-flex items-center px-3 py-1.5 bg-gray-50 text-gray-400 text-xs font-medium rounded-md border border-gray-200 cursor-not-allowed">
+            <i class="fa fa-chevron-left mr-1 text-xs"></i>
+            {% trans "Anterior" %}
+          </span>
+          {% endif %}
+
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+            <span class="inline-flex items-center px-2.5 py-1.5 bg-green-600 text-white text-xs font-medium rounded-md border border-green-600">
+              {{ num }}
+            </span>
+            {% else %}
+            <a href="?page={{ num }}" class="pagination-link inline-flex items-center px-2.5 py-1.5 bg-white text-gray-700 text-xs font-medium rounded-md hover:bg-gray-100 border border-gray-300">
+              {{ num }}
+            </a>
+            {% endif %}
+          {% endfor %}
+
+          {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}" class="pagination-link inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 text-xs font-medium rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200 border border-gray-300">
+            {% trans "Siguiente" %}
+            <i class="fa fa-chevron-right ml-1 text-xs"></i>
+          </a>
+          {% else %}
+          <span class="inline-flex items-center px-3 py-1.5 bg-gray-50 text-gray-400 text-xs font-medium rounded-md border border-gray-200 cursor-not-allowed">
+            {% trans "Siguiente" %}
+            <i class="fa fa-chevron-right ml-1 text-xs"></i>
+          </span>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="p-10 text-center">
+        <i class="fa fa-file-text-o" style="font-size: 4rem; color: #cbd5e1;"></i>
+        <h3 class="mt-4 text-lg font-semibold text-gray-700">{% trans "No hay liquidaciones de compra" %}</h3>
+        <p class="text-gray-500">{% trans "Haz clic en 'Nueva Liquidación' para comenzar." %}</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    'use strict';
+
+    function closeAll() {
+      document.querySelectorAll('[id^="liquidaciones-dropdown-panel-"]').forEach(function (panel) {
+        panel.classList.add('hidden');
+      });
+      document.querySelectorAll('tr').forEach(row => row.style.zIndex = '');
+    }
+
+    window.liquidacionesToggleDropdown = function (btn, key) {
+      var panel = document.getElementById('liquidaciones-dropdown-panel-' + key);
+      if (!panel || !btn) return;
+
+      var isHidden = panel.classList.contains('hidden');
+      closeAll();
+      
+      if (isHidden) {
+          panel.classList.remove('hidden');
+          var tr = btn.closest('tr');
+          if(tr) {
+              tr.style.zIndex = '50';
+              tr.style.position = 'relative';
+          }
+      }
+    };
+
+    document.addEventListener('click', function (event) {
+      var target = event.target;
+      if (target && target.closest && target.closest('.liquidacion-dropdown-wrapper')) {
+        return;
+      }
+      closeAll();
+    });
+  })();
+</script>
+{% endblock %}

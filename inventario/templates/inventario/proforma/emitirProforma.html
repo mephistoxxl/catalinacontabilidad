@@ -1,0 +1,1886 @@
+{% extends "inventario/comun/base.html" %}
+
+{% block content %}
+<style>
+/* Compact header/icon helpers */
+.form-header-icon { font-size: 16px !important; }
+.label-icon { font-size: 12px !important; width: 14px !important; text-align: center !important; }
+
+/* ✅ ESTILOS COMPACTOS MEJORADOS PARA INPUTS */
+input[type="text"], 
+input[type="email"], 
+input[type="password"], 
+input[type="number"], 
+input[type="tel"], 
+input[type="url"],
+input[type="date"],
+input[type="datetime-local"],
+textarea,
+select {
+    width: 100% !important;
+    padding: 3px 7px !important; /* ✅ PADDING LIGERAMENTE MEJOR */
+    border: 1px solid #d1d5db !important;
+    border-radius: 4px !important;
+    font-size: 13px !important; /* ✅ FUENTE LIGERAMENTE MEJOR */
+    background-color: #ffffff !important;
+    transition: all 0.15s ease !important;
+    box-shadow: none !important;
+    height: 28px !important; /* ✅ ALTURA LIGERAMENTE MEJOR */
+    line-height: 1.3 !important;
+}
+
+/* Estados focus - bordes aún más sutiles */
+input[type="text"]:focus, 
+input[type="email"]:focus, 
+input[type="password"]:focus, 
+input[type="number"]:focus, 
+input[type="tel"]:focus, 
+input[type="url"]:focus,
+input[type="date"]:focus,
+input[type="datetime-local"]:focus,
+textarea:focus,
+select:focus {
+    outline: none !important;
+    border-color: #60a5fa !important; /* ✅ AZUL MÁS SUAVE */
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.1) !important; /* ✅ SOMBRA MÁS VISIBLE */
+}
+
+/* Estados hover - interacción sutil */
+input[type="text"]:hover, 
+input[type="email"]:hover, 
+input[type="password"]:hover, 
+input[type="number"]:hover, 
+input[type="tel"]:hover, 
+input[type="url"]:hover,
+input[type="date"]:hover,
+input[type="datetime-local"]:hover,
+textarea:hover,
+select:hover {
+    border-color: #9ca3af !important; /* ✅ GRIS MÁS SUAVE AL HOVER */
+}
+
+/* Selects específicos */
+select {
+    background-image: url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23d1d5db" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6,9 12,15 18,9"></polyline></svg>') !important;
+    background-repeat: no-repeat !important;
+    background-position: right 6px center !important;
+    background-size: 14px !important;
+    padding-right: 28px !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+}
+
+/* Checkboxes y radios */
+input[type="checkbox"],
+input[type="radio"] {
+    width: auto !important;
+    margin-right: 6px !important;
+    accent-color: #60a5fa !important; /* ✅ AZUL MÁS SUAVE */
+}
+
+/* Espaciado equilibrado */
+.space-y-1 > * + * {
+    margin-top: 0.35rem !important; /* ✅ MARGEN EQUILIBRADO */
+}
+
+.space-y-2 > * + * {
+    margin-top: 0.5rem !important; /* ✅ MARGEN EQUILIBRADO */
+}
+
+/* Labels equilibrados */
+label {
+    margin-bottom: 2px !important; /* ✅ MARGEN EQUILIBRADO */
+    font-size: 11px !important; /* ✅ FUENTE EQUILIBRADA */
+}
+
+/* Descripción de ayuda más cómoda */
+.text-xs {
+    font-size: 11px !important; /* ✅ TEXTO MÁS LEGIBLE */
+    line-height: 1.3 !important; /* ✅ ALTURA DE LÍNEA CÓMODA */
+    margin-top: 2px !important; /* ✅ MARGEN MÁS CÓMODO */
+}
+
+/* Estados disabled más sutiles */
+input:disabled,
+select:disabled,
+textarea:disabled {
+    background-color: #f9fafb !important;
+    border-color: #e5e7eb !important;
+    color: #9ca3af !important;
+    cursor: not-allowed !important;
+}
+
+/* Estados readonly */
+input[type="text"][readonly], 
+input[type="number"][readonly] {
+    background-color: #f9fafb !important;
+    border-color: #e5e7eb !important;
+    color: #6b7280 !important;
+    cursor: not-allowed !important;
+}
+
+/* Estilos para botones de cantidad */
+.qty-btn {
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease;
+}
+
+.qty-btn:hover {
+    background-color: #f3f4f6;
+}
+
+.qty-btn:active {
+    background-color: #e5e7eb;
+}
+
+/* Ocultar spinners nativos en el input de cantidad */
+.cantidad-input::-webkit-outer-spin-button,
+.cantidad-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.cantidad-input {
+    -moz-appearance: textfield;
+}
+
+/* Tabla responsiva */
+#tabla-proforma {
+    font-size: 0.75rem;
+}
+
+#tabla-proforma td {
+    padding: 0.5rem 0.75rem;
+}
+
+/* Estilos para modal */
+#pf-modal-confirmar-eliminacion button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+#pf-modal-confirmar-eliminacion button:active {
+  transform: translateY(0);
+}
+
+/* Ajustes tabla proforma editables para que empaten con el tamaño de factura */
+#tabla-proforma .pf-edit {
+  border: 1px solid transparent !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  height: 24px !important;
+  padding: 2px 6px !important;
+}
+#tabla-proforma .pf-edit:focus {
+  border: 1px solid #3b82f6 !important;
+  background: #ffffff !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2) !important;
+}
+#tabla-proforma select.pf-edit {
+  padding-right: 18px !important;
+  background-position: right 4px center !important;
+  background-size: 10px !important;
+}
+</style>
+
+<div class="bg-gray-50 p-3" style="min-height: auto; padding-top: 8px; padding-bottom: 12px;">
+  <div class="max-w-5xl mx-auto">
+    <!-- Header Section - Equilibrado -->
+    <div class="bg-white px-3 py-2 mb-0 rounded-t-lg rounded-b-none mt-0 border border-gray-200 border-b-0">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center">
+          <i class="fas fa-file-alt text-green-600 form-header-icon mr-2"></i>
+          <div>
+            <h2 class="text-base font-semibold text-gray-900">Emitir Proforma</h2>
+            <p class="text-gray-600 text-[11px] hidden sm:block">Similar a la factura, sin pagos ni envío al SRI</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+      {% for message in messages %}
+        <div class="mb-2 flex items-center rounded bg-{% if message.tags == 'error' %}red{% else %}blue{% endif %}-100 px-3 py-1 text-{% if message.tags == 'error' %}red{% else %}blue{% endif %}-800 text-xs mt-2">
+          <i class="fa fa-{% if message.tags == 'error' %}exclamation-triangle{% else %}check{% endif %} mr-2 text-sm"></i>
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    <!-- Main Content - Compacto -->
+    <div class="bg-white rounded-b-lg rounded-t-none shadow-lg border border-gray-200 border-t-0 overflow-hidden">
+      <div class="p-2">
+        <form method="POST" action="{% url 'inventario:emitirProforma' %}" class="space-y-2 pf-form" id="formProforma">
+          {% csrf_token %}
+
+          <!-- Datos principales (layout similar a Emitir Factura) -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
+            <!-- Columna izquierda -->
+            <div class="space-y-1">
+              <div>
+                <label for="codigo_proforma" class="block text-xs font-medium text-gray-800 mb-1">
+                  <i class="fas fa-hashtag text-blue-600 mr-1 label-icon"></i>Código Proforma
+                </label>
+                <input type="text" id="codigo_proforma" name="codigo_proforma" class="w-full bg-gray-100" readonly value="{{ proforma_siguiente_numero|default:'PR000001' }}">
+              </div>
+
+              <div>
+                <label for="id_identificacion_cliente" class="block text-xs font-medium text-gray-800 mb-1">
+                  <i class="fas fa-id-card text-blue-600 mr-1 label-icon"></i>CI/RUC
+                </label>
+                <div class="flex space-x-2">
+                  <div class="flex-1">
+                    {{ form.identificacion_cliente }}
+                  </div>
+                  <button type="button" onclick="buscarCliente()" class="inline-flex items-center px-3 py-2 border border-blue-300 text-xs font-medium rounded-md text-blue-700 bg-blue-50 hover:bg-blue-100 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all duration-150">
+                    <i class="fa fa-search mr-1"></i>Buscar
+                  </button>
+                  {{ form.cliente_id }}
+                </div>
+              </div>
+
+              <div>
+                <label for="id_nombre_cliente" class="block text-xs font-medium text-gray-800 mb-1">
+                  <i class="fas fa-user text-blue-600 mr-1 label-icon"></i>Nombre del Cliente
+                </label>
+                {{ form.nombre_cliente }}
+              </div>
+
+              <div>
+                <label for="id_correo_cliente" class="block text-xs font-medium text-gray-800 mb-1">
+                  <i class="fas fa-envelope text-blue-600 mr-1 label-icon"></i>Correo del Cliente
+                </label>
+                {{ form.correo_cliente }}
+              </div>
+
+              <div>
+                <label for="id_concepto" class="block text-xs font-medium text-gray-800 mb-1">
+                  <i class="fas fa-comment text-purple-600 mr-1 label-icon"></i>Concepto
+                </label>
+                {{ form.concepto }}
+              </div>
+            </div>
+
+            <!-- Columna derecha -->
+            <div class="space-y-1">
+              <div>
+                <label for="id_almacen" class="block text-xs font-medium text-gray-800 mb-1">
+                  <i class="fas fa-warehouse text-green-600 mr-1 label-icon"></i>{{ form.almacen.label }}
+                </label>
+                {{ form.almacen }}
+              </div>
+
+              <div>
+                <label for="id_vendedor" class="block text-xs font-medium text-gray-800 mb-1">
+                  <i class="fas fa-user-tag text-green-600 mr-1 label-icon"></i>{{ form.vendedor.label }}
+                </label>
+                {{ form.vendedor }}
+              </div>
+
+              <div>
+                <label for="id_forma_pago" class="block text-xs font-medium text-gray-800 mb-1">
+                  <i class="fas fa-money-bill-wave text-green-600 mr-1 label-icon"></i>{{ form.forma_pago.label }}
+                </label>
+                {{ form.forma_pago }}
+              </div>
+
+              <div class="border-t border-gray-200 pt-1 mt-2">
+                <h3 class="text-xs font-medium text-gray-800 mb-1">
+                  <i class="fas fa-calendar text-orange-600 mr-1 label-icon"></i>Fechas
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label for="id_fecha_emision" class="block text-xs font-medium text-gray-800 mb-1">
+                      <i class="fas fa-calendar-plus text-orange-600 mr-1 label-icon"></i>{{ form.fecha_emision.label }}
+                    </label>
+                    {{ form.fecha_emision }}
+                  </div>
+                  <div>
+                    <label for="id_fecha_validez" class="block text-xs font-medium text-gray-800 mb-1">
+                      <i class="fas fa-calendar-times text-orange-600 mr-1 label-icon"></i>{{ form.fecha_validez.label }}
+                    </label>
+                    {{ form.fecha_validez }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Detalles (productos/servicios) -->
+          <div class="border-t border-gray-200 pt-2">
+            <h3 class="text-xs font-medium text-gray-800 mb-2"><i class="fas fa-box-open mr-1"></i>Detalles</h3>
+
+            <!-- Buscador de productos (movido desde arriba) -->
+            <div class="bg-gray-50 rounded-md p-2 border border-gray-200 mb-2">
+              <div class="flex items-center mb-2">
+                <i class="fas fa-search text-blue-600 mr-2"></i>
+                <h5 class="text-sm font-medium text-gray-800">Buscar Producto / Servicio</h5>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-7 gap-2 items-end">
+                <div class="md:col-span-2">
+                  <label for="codigo_producto" class="block text-xs font-medium text-gray-700 mb-1">Código</label>
+                  <input type="text" id="codigo_producto" class="w-full border rounded px-2 py-1" placeholder="Código" />
+                </div>
+                <div class="md:col-span-3">
+                  <label for="producto_display" class="block text-xs font-medium text-gray-700 mb-1">Producto</label>
+                  <input type="text" id="producto_display" class="w-full bg-gray-100 border rounded px-2 py-1" placeholder="Nombre del producto" disabled>
+                </div>
+                <div class="md:col-span-1">
+                  <button type="button" onclick="pf_buscarProducto()" class="w-full inline-flex items-center justify-center px-2 py-2 border border-gray-300 text-xs rounded-md bg-white hover:bg-gray-50">
+                    <i class="fa fa-search mr-1"></i>Buscar
+                  </button>
+                </div>
+                <div class="md:col-span-1">
+                  <button type="button" onclick="pf_agregarProducto()" class="w-full inline-flex items-center justify-center px-2 py-2 border border-transparent text-xs rounded-md text-white bg-green-600 hover:bg-green-700">
+                    <i class="fa fa-plus mr-1"></i>Agregar
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Detalles Proforma (grid fijo dentro de esta vista) -->
+            <div class="space-y-2">
+              <div class="bg-white rounded-md border border-gray-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                  <table class="min-w-full divide-y divide-gray-200" id="tabla-proforma">
+                    <thead class="bg-gray-50">
+                      <tr>
+                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Código</th>
+                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Descripción</th>
+                        <th class="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Cantidad</th>
+                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Precio</th>
+                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Desc. %</th>
+                        <th class="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">IVA</th>
+                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                        <th class="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Acción</th>
+                      </tr>
+                    </thead>
+                    <tbody id="proforma-rows" class="bg-white divide-y divide-gray-200">
+                      <!-- Fila plantilla; el JS duplicará hasta 7 filas vacías -->
+                      <tr class="hover:bg-gray-50">
+                        <td class="px-3 py-2 whitespace-nowrap">
+                          <span class="pf-empty pf-code-display text-xs text-gray-400">-</span>
+                          <input name="codigo[]" type="text" value="" class="pf-edit hidden w-28 border border-gray-300 bg-white text-xs rounded px-2 py-1 focus:ring-1 focus:ring-blue-500 focus:border-blue-500" oninput="pf_syncRowDisplay(this, 'codigo')" />
+                          <input type="hidden" name="producto_id[]" value="" />
+                          <input type="hidden" name="servicio_id[]" value="" />
+                        </td>
+                        <td class="px-3 py-2">
+                          <span class="pf-empty pf-desc-display text-xs text-gray-400">-</span>
+                          <input name="descripcion[]" type="text" value="" class="pf-edit hidden w-full border border-gray-300 bg-white text-xs rounded px-2 py-1 focus:ring-1 focus:ring-blue-500 focus:border-blue-500" oninput="pf_syncRowDisplay(this, 'descripcion')" />
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                          <span class="pf-empty text-xs text-gray-400">-</span>
+                          <input name="cantidad[]" type="number" step="0.01" value="" class="pf-edit hidden w-20 border border-gray-300 bg-white text-xs text-center rounded px-2 py-1 focus:ring-1 focus:ring-blue-500 focus:border-blue-500" oninput="pf_recalc()" />
+                        </td>
+                        <td class="px-3 py-2 text-right whitespace-nowrap">
+                          <span class="pf-empty pf-price-display text-xs text-gray-400">$0.00</span>
+                          <input name="precio[]" type="number" step="0.01" value="" class="pf-edit hidden w-24 border border-gray-300 bg-white text-xs text-right rounded px-2 py-1 focus:ring-1 focus:ring-blue-500 focus:border-blue-500" oninput="pf_recalc()" />
+                        </td>
+                        <td class="px-3 py-2 text-right">
+                          <span class="pf-empty text-xs text-gray-400">-</span>
+                          <input name="descuento[]" type="number" step="0.01" value="" class="pf-edit hidden w-20 border border-gray-300 bg-white text-xs text-right rounded px-2 py-1 focus:ring-1 focus:ring-blue-500 focus:border-blue-500" oninput="pf_recalc()" />
+                        </td>
+                        <td class="px-3 py-2 text-center pf-iva-cell whitespace-nowrap">
+                          <span class="pf-empty text-xs text-gray-400">-</span>
+                          <select class="pf-iva-select pf-edit hidden w-20 border border-gray-300 bg-white text-xs text-center rounded px-2 py-1 focus:ring-1 focus:ring-blue-500 focus:border-blue-500" title="IVA" aria-label="IVA">
+                            <option value="0">0%</option>
+                            <option value="0.05">5%</option>
+                            <option value="0.08">8%</option>
+                            <option value="0.12">12%</option>
+                            <option value="0.13">13%</option>
+                            <option value="0.14">14%</option>
+                            <option value="0.15" selected>15%</option>
+                          </select>
+                          <input type="hidden" name="iva[]" value="0.15" />
+                        </td>
+                        <td class="px-3 py-2 text-right whitespace-nowrap">
+                          <span class="pf-total text-xs font-semibold text-gray-900">$0.00</span>
+                        </td>
+                        <td class="px-3 py-2 text-center whitespace-nowrap">
+                          <span class="pf-empty text-xs text-gray-400">-</span>
+                          <button type="button" onclick="pf_eliminarFila(this)" class="pf-edit hidden inline-flex items-center justify-center w-7 h-7 border border-red-300 text-red-600 bg-red-50 hover:bg-red-100 rounded transition-colors text-xs" title="Eliminar">
+                            <i class="fa fa-trash"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div></div>
+                <div></div>
+                <div class="space-y-1 border rounded-md p-2 bg-gray-50">
+                  <div class="flex justify-between text-xs"><span>Sub Total:</span><span id="pf_subtotal">0.00</span></div>
+                  <div class="flex justify-between text-xs"><span>Descuento:</span><span id="pf_total_desc">0.00</span></div>
+                  <div class="flex justify-between text-xs"><span>Sub Total Neto:</span><span id="pf_subtotal_neto">0.00</span></div>
+                  <div class="flex justify-between text-xs font-semibold"><span>Sub Total con IVA:</span><span id="pf_importe_total">0.00</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Campo Observaciones movido al final -->
+          <div class="mt-3 p-3 bg-gray-50 rounded-md border border-gray-200">
+            <label for="id_observaciones" class="block text-sm font-medium text-gray-700 mb-2">
+              <i class="fas fa-comment-alt mr-1 text-gray-500"></i>Observaciones (opcional)
+            </label>
+            {{ form.observaciones }}
+          </div>
+
+          <div class="flex flex-col sm:flex-row justify-between items-center gap-3 pt-3 border-t border-gray-200">
+            <!-- Botones de acción izquierda -->
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="limpiarProforma()" class="inline-flex items-center px-3 py-2 border border-gray-300 text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                <i class="fa fa-eraser mr-1"></i> Limpiar
+              </button>
+              <button type="button" onclick="duplicarProforma()" class="inline-flex items-center px-3 py-2 border border-gray-300 text-xs font-medium rounded-md text-blue-700 bg-blue-50 hover:bg-blue-100 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                <i class="fa fa-copy mr-1"></i> Duplicar
+              </button>
+            </div>
+            
+            <!-- Botones de acción derecha -->
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="pf_guardarProforma()" class="inline-flex items-center px-4 py-2 text-xs font-medium rounded-md text-white bg-gray-800 hover:bg-black focus:outline-none focus:ring-2 focus:ring-gray-500">
+                <i class="fa fa-save mr-1"></i> Guardar Proforma
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Espacio adicional para evitar solapamiento con footer -->
+<div style="height: 120px;"></div>
+
+<script>
+// Función de búsqueda de cliente para proforma - DEFINIDA PRIMERO
+function buscarCliente() {
+  const cedula = document.getElementById('id_identificacion_cliente').value.trim();
+  
+  if (!cedula) {
+    alert('Por favor, ingrese una cédula o RUC para buscar.');
+    return;
+  }
+
+  // Determinar el tipo de consulta según la longitud
+  const tipo = cedula.length === 10 ? '05' : '04'; // 05 = Cédula, 04 = RUC
+  
+  console.log('Consultando API externa:', cedula, 'tipo:', tipo);
+
+  // Consultar la API externa de identificación
+  fetch(`/inventario/consultar-identificacion/?identificacion=${encodeURIComponent(cedula)}&tipo=${tipo}`)
+    .then(response => {
+      if (!response.ok) {
+        throw new Error('Error en la respuesta del servidor');
+      }
+      return response.json();
+    })
+    .then(data => {
+      console.log('Respuesta de la API:', data);
+      
+      if (data.error || !data.razon_social) {
+        alert(data.message || 'No se encontró información para esta identificación en los registros públicos.');
+        return;
+      }
+
+      const nombreCliente = document.getElementById('id_nombre_cliente');
+      const correoCliente = document.getElementById('id_correo_cliente');
+      
+      // Asignar la razón social obtenida de la API
+      let nombreCompleto = data.razon_social || '';
+      if (data.nombre_comercial && data.nombre_comercial.trim()) {
+        nombreCompleto += ` (${data.nombre_comercial})`;
+      }
+      
+      console.log('Datos obtenidos de la API:', nombreCompleto);
+      
+      if (nombreCliente) {
+        nombreCliente.value = nombreCompleto;
+        nombreCliente.removeAttribute('placeholder');
+      }
+      
+      if (correoCliente && !correoCliente.value) {
+        const correo = (data.correo || data.email || '').trim();
+        if (correo) {
+          correoCliente.value = correo;
+          correoCliente.removeAttribute('placeholder');
+        } else {
+          correoCliente.setAttribute('placeholder', 'Ingrese el correo del cliente');
+        }
+      }
+      
+      console.log('Información del cliente cargada desde la API');
+    })
+    .catch(error => {
+      console.error('Error al consultar la API:', error);
+      alert('Error al consultar la información. Verifique la identificación e intente nuevamente.');
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const hoy = new Date().toISOString().split('T')[0];
+  // Exponer el siguiente código desde backend
+  window.PROFORMA_NEXT_CODE = '{{ proforma_siguiente_numero|default:"" }}';
+  const fechaEmision = document.getElementById('id_fecha_emision');
+  const fechaValidez = document.getElementById('id_fecha_validez');
+  if (fechaEmision && !fechaEmision.value) fechaEmision.value = hoy;
+
+  function actualizarFechaValidez() {
+    if (fechaEmision && fechaEmision.value && fechaValidez) {
+      const parts = fechaEmision.value.split('-');
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      d.setDate(d.getDate() + 15);
+      fechaValidez.value = d.toISOString().split('T')[0];
+    }
+  }
+  
+  // Establecer validez inicial 15 días después de la emisión
+  if (fechaValidez && !fechaValidez.value) {
+    actualizarFechaValidez();
+  }
+
+  // Actualizar validez si el usuario cambia la fecha de emisión
+  if (fechaEmision) {
+    fechaEmision.addEventListener('change', actualizarFechaValidez);
+  }
+
+  // Generar código de proforma automáticamente
+  generarCodigoProforma();
+
+  // Enter en código para buscar
+  const codigoInput = document.getElementById('codigo_producto');
+  if (codigoInput) {
+    codigoInput.addEventListener('keypress', function(e){ if(e.key==='Enter'){ e.preventDefault(); pf_buscarProducto(); }});
+  }
+
+  // Listeners del modal de productos (mismo comportamiento que Emitir Factura)
+  const pfModal = document.getElementById('pf-modal-productos');
+  if (pfModal) {
+    pfModal.addEventListener('click', (e) => {
+      if (e.target === pfModal) pf_cerrarModalProductos();
+    });
+  }
+  const btnCerrarModal = document.getElementById('pf-modal-btn-cerrar');
+  if (btnCerrarModal) {
+    btnCerrarModal.addEventListener('click', pf_cerrarModalProductos);
+  }
+  const modalBuscarBtn = document.getElementById('pf-modal-buscar-btn');
+  const modalBuscarInput = document.getElementById('pf-modal-buscar-input');
+  if (modalBuscarBtn) {
+    modalBuscarBtn.addEventListener('click', () => pf_cargarProductosModal(modalBuscarInput?.value || ''));
+  }
+  if (modalBuscarInput) {
+    modalBuscarInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        pf_cargarProductosModal(modalBuscarInput.value);
+      }
+    });
+  }
+
+  // Enter en identificación cliente para buscar
+  const identificacionInput = document.getElementById('id_identificacion_cliente');
+  if (identificacionInput) {
+    identificacionInput.addEventListener('keypress', function(e){ 
+      if(e.key==='Enter'){ 
+        e.preventDefault(); 
+        buscarCliente(); 
+      }
+    });
+  }
+
+  // Inicializa 7 filas vacías del grid
+  const tbody = document.getElementById('proforma-rows');
+  if (tbody) {
+    const template = tbody.firstElementChild?.cloneNode(true);
+    if (template) {
+      template.querySelectorAll('input').forEach(i => {
+        if (i.name === 'iva[]') i.value = '0.15';
+        else i.value = '';
+      });
+      const ivaSel = template.querySelector('.pf-iva-select');
+      if (ivaSel) ivaSel.value = '0.15';
+      const codeDisp = template.querySelector('.pf-code-display'); if (codeDisp) codeDisp.textContent = '-';
+      const descDisp = template.querySelector('.pf-desc-display'); if (descDisp) descDisp.textContent = '-';
+      const priceDisp = template.querySelector('.pf-price-display'); if (priceDisp) priceDisp.textContent = '$0.00';
+      const totalCell = template.querySelector('.pf-total'); if (totalCell) totalCell.textContent = '$0.00';
+      pf_setRowFilled(template, false);
+      tbody.innerHTML = '';
+      for (let i = 0; i < 7; i++) tbody.appendChild(template.cloneNode(true));
+    }
+  }
+
+  // Delegación: cambio de IVA por fila
+  document.getElementById('proforma-rows')?.addEventListener('change', (e) => {
+    const sel = e.target.closest('.pf-iva-select');
+    if (!sel) return;
+    const row = sel.closest('tr');
+    if (!row) return;
+    const v = parseFloat(String(sel.value || '0.15'));
+    const ivaP = Number.isFinite(v) ? v : 0.15;
+    pf_setRowIva(row, ivaP);
+    pf_recalc();
+  });
+
+  // Persistencia (borrador) para que al recargar no se pierda
+  pf_restoreDraft();
+  pf_setupDraftAutosave();
+
+  // Re-evaluar validez por si el borrador trajo una fecha de emisión diferente o la validez está vacía
+  actualizarFechaValidez();
+});
+
+const PF_DRAFT_VERSION = 1;
+let pf_draftSaveTimer = null;
+
+function pf_draftKey() {
+  const vendedorId = (document.getElementById('id_vendedor')?.value || '').trim();
+  return `pf_proforma_draft_v${PF_DRAFT_VERSION}:${location.pathname}:${vendedorId}`;
+}
+
+function pf_scheduleDraftSave() {
+  if (pf_draftSaveTimer) window.clearTimeout(pf_draftSaveTimer);
+  pf_draftSaveTimer = window.setTimeout(() => {
+    pf_draftSaveTimer = null;
+    pf_saveDraftNow();
+  }, 300);
+}
+
+function pf_clearDraft() {
+  try { localStorage.removeItem(pf_draftKey()); } catch (_) {}
+}
+
+function pf_collectDraft() {
+  const getVal = (id) => (document.getElementById(id)?.value ?? '').toString();
+
+  const draft = {
+    v: PF_DRAFT_VERSION,
+    savedAt: new Date().toISOString(),
+    fields: {
+      identificacion_cliente: getVal('id_identificacion_cliente'),
+      nombre_cliente: getVal('id_nombre_cliente'),
+      correo_cliente: getVal('id_correo_cliente'),
+      cliente_id: (document.getElementById('cliente_id')?.value || document.querySelector('input[name="cliente_id"]')?.value || '').toString(),
+      concepto: getVal('id_concepto'),
+      observaciones: getVal('id_observaciones'),
+      almacen: getVal('id_almacen'),
+      vendedor: getVal('id_vendedor'),
+      forma_pago: getVal('id_forma_pago'),
+      fecha_emision: getVal('id_fecha_emision'),
+      fecha_validez: getVal('id_fecha_validez'),
+    },
+    productos: []
+  };
+
+  const rows = document.querySelectorAll('#proforma-rows tr');
+  rows.forEach(r => {
+    const codigo = (r.querySelector('input[name="codigo[]"]')?.value || '').trim();
+    const productoId = (r.querySelector('input[name="producto_id[]"]')?.value || '').trim();
+    const servicioId = (r.querySelector('input[name="servicio_id[]"]')?.value || '').trim();
+    if (!codigo && !productoId && !servicioId) return;
+    const descripcion = (r.querySelector('input[name="descripcion[]"]')?.value || '').toString();
+    const cantidad = parseFloat((r.querySelector('input[name="cantidad[]"]')?.value || '0').replace(',', '.')) || 0;
+    const precio = parseFloat((r.querySelector('input[name="precio[]"]')?.value || '0').replace(',', '.')) || 0;
+    const descuento = parseFloat((r.querySelector('input[name="descuento[]"]')?.value || '0').replace(',', '.')) || 0;
+    const iva = parseFloat((r.querySelector('input[name="iva[]"]')?.value || '0.15').replace(',', '.'));
+
+    draft.productos.push({
+      codigo,
+      descripcion,
+      producto_id: productoId,
+      servicio_id: servicioId,
+      cantidad,
+      precio,
+      descuento,
+      iva: Number.isFinite(iva) ? iva : 0.15,
+    });
+  });
+
+  return draft;
+}
+
+function pf_saveDraftNow() {
+  try {
+    const draft = pf_collectDraft();
+    const hasAnyField = Object.values(draft.fields || {}).some(v => (v || '').toString().trim() !== '');
+    const hasProducts = Array.isArray(draft.productos) && draft.productos.length > 0;
+    if (!hasAnyField && !hasProducts) {
+      pf_clearDraft();
+      return;
+    }
+    localStorage.setItem(pf_draftKey(), JSON.stringify(draft));
+  } catch (e) {
+    console.warn('No se pudo guardar borrador de proforma:', e);
+  }
+}
+
+function pf_restoreDraft() {
+  let raw = null;
+  try { raw = localStorage.getItem(pf_draftKey()); } catch (_) { raw = null; }
+  if (!raw) return;
+
+  let draft;
+  try { draft = JSON.parse(raw); } catch (_) { return; }
+  if (!draft || draft.v !== PF_DRAFT_VERSION) return;
+
+  // Verificar que el borrador tenga datos reales (cliente o productos)
+  const f = draft.fields || {};
+  const tieneCliente = (f.identificacion_cliente || '').trim() !== '' || (f.nombre_cliente || '').trim() !== '';
+  const tieneProductos = Array.isArray(draft.productos) && draft.productos.length > 0;
+  if (!tieneCliente && !tieneProductos) { pf_clearDraft(); return; }
+
+  // Calcular hace cuánto se guardó
+  let cuandoStr = '';
+  try {
+    if (draft.savedAt) {
+      const mins = Math.round((Date.now() - new Date(draft.savedAt).getTime()) / 60000);
+      cuandoStr = mins < 2 ? ' (hace un momento)' : mins < 60 ? ` (hace ${mins} min)` : '';
+    }
+  } catch (_) {}
+
+  // Mostrar banner de aviso en lugar de restaurar silenciosamente
+  const clienteNombre = (f.nombre_cliente || f.identificacion_cliente || 'cliente desconocido').trim();
+  const banner = document.createElement('div');
+  banner.id = 'pf-draft-banner';
+  banner.style.cssText = `
+    position: sticky; top: 0; z-index: 200;
+    background: #fffbeb; border-bottom: 2px solid #fde68a;
+    padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; font-size: 12px; flex-wrap: wrap;
+  `;
+  banner.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;color:#78350f;font-weight:600;">
+      <i class="fa fa-history" style="color:#b45309;font-size:14px;"></i>
+      <span>Tienes un borrador guardado${cuandoStr}: <strong>${clienteNombre}</strong>${tieneProductos ? ' · ' + draft.productos.length + ' producto(s)' : ''}</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-shrink:0;">
+      <button type="button" id="pf-draft-continuar"
+        style="background:#b45309;color:#fff;border:none;padding:6px 14px;border-radius:9999px;font-size:11px;font-weight:700;cursor:pointer;">
+        <i class="fa fa-redo" style="margin-right:4px;"></i>Continuar borrador
+      </button>
+      <button type="button" id="pf-draft-nuevo"
+        style="background:#fff;color:#b45309;border:1.5px solid #fde68a;padding:6px 14px;border-radius:9999px;font-size:11px;font-weight:700;cursor:pointer;">
+        <i class="fa fa-plus" style="margin-right:4px;"></i>Empezar de cero
+      </button>
+    </div>
+  `;
+
+  // Insertar el banner al inicio del contenido principal
+  const formCard = document.querySelector('#formProforma') || document.querySelector('.bg-white.rounded-lg');
+  if (formCard) {
+    formCard.insertBefore(banner, formCard.firstChild);
+  } else {
+    document.body.insertBefore(banner, document.body.firstChild);
+  }
+
+  // Botón: Continuar borrador → restaurar los datos
+  document.getElementById('pf-draft-continuar').addEventListener('click', function() {
+    banner.remove();
+    pf_aplicarDraft(draft);
+    actualizarFechaValidez();
+  });
+
+  // Botón: Empezar de cero → limpiar borrador y formulario
+  document.getElementById('pf-draft-nuevo').addEventListener('click', function() {
+    banner.remove();
+    pf_clearDraft();
+    // Limpiar todos los campos del formulario
+    const form = document.getElementById('formProforma');
+    if (form) {
+      ['id_identificacion_cliente','id_nombre_cliente','id_correo_cliente',
+       'id_concepto','id_observaciones'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      const cliId = document.getElementById('cliente_id') || document.querySelector('input[name="cliente_id"]');
+      if (cliId) cliId.value = '';
+    }
+    // Limpiar filas de productos (dejar solo la primera vacía)
+    const rows = document.querySelectorAll('#proforma-rows tr');
+    rows.forEach((r, i) => {
+      if (i === 0) {
+        // Limpiar primera fila
+        r.querySelectorAll('input').forEach(inp => { inp.value = ''; });
+      } else {
+        r.remove();
+      }
+    });
+    pf_recalc();
+    actualizarFechaValidez();
+  });
+}
+
+function pf_aplicarDraft(draft) {
+  try {
+    const f = draft.fields || {};
+    const setIfExists = (id, val) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (val == null) return;
+      el.value = String(val);
+    };
+
+    setIfExists('id_identificacion_cliente', f.identificacion_cliente);
+    setIfExists('id_nombre_cliente', f.nombre_cliente);
+    setIfExists('id_correo_cliente', f.correo_cliente);
+    setIfExists('id_concepto', f.concepto);
+    setIfExists('id_observaciones', f.observaciones);
+    setIfExists('id_almacen', f.almacen);
+    setIfExists('id_vendedor', f.vendedor);
+    setIfExists('id_forma_pago', f.forma_pago);
+    setIfExists('id_fecha_emision', f.fecha_emision);
+    setIfExists('id_fecha_validez', f.fecha_validez);
+
+    const clienteIdEl = document.getElementById('cliente_id') || document.querySelector('input[name="cliente_id"]');
+    if (clienteIdEl && f.cliente_id != null) clienteIdEl.value = String(f.cliente_id);
+
+    const rows = Array.from(document.querySelectorAll('#proforma-rows tr'));
+    const productos = Array.isArray(draft.productos) ? draft.productos : [];
+    for (let i = 0; i < rows.length && i < productos.length; i++) {
+      const p = productos[i] || {};
+      pf_fillRow(rows[i], {
+        codigo: p.codigo || '',
+        descripcion: p.descripcion || '',
+        producto_id: p.producto_id || '',
+        servicio_id: p.servicio_id || '',
+        cantidad: p.cantidad != null ? p.cantidad : 1,
+        precio: p.precio != null ? p.precio : 0,
+        descuento: p.descuento != null ? p.descuento : 0,
+      }, p.iva != null ? p.iva : 0.15);
+      pf_setRowIva(rows[i], p.iva != null ? p.iva : 0.15);
+    }
+    pf_recalc();
+  } catch (e) {
+    console.warn('No se pudo aplicar borrador de proforma:', e);
+  }
+}
+
+function pf_setupDraftAutosave() {
+  const form = document.getElementById('formProforma');
+  if (!form) return;
+  form.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLElement)) return;
+    // No guardar el buscador (solo el documento)
+    if (t.id === 'codigo_producto' || t.id === 'producto_display' || t.id === 'producto') return;
+    pf_scheduleDraftSave();
+  }, { passive: true });
+  form.addEventListener('change', () => pf_scheduleDraftSave(), { passive: true });
+}
+
+function pf_setRowIva(row, ivaP) {
+  const ivaHidden = row.querySelector('input[name="iva[]"]');
+  if (ivaHidden) ivaHidden.value = String(ivaP);
+  const ivaSel = row.querySelector('.pf-iva-select');
+  if (ivaSel) {
+    const target = String(ivaP);
+    // Si la tarifa no existe en opciones, la agregamos al vuelo
+    if (![...ivaSel.options].some(o => o.value === target)) {
+      const pct = Math.round(ivaP * 100);
+      const opt = document.createElement('option');
+      opt.value = target;
+      opt.textContent = `${pct}%`;
+      ivaSel.appendChild(opt);
+    }
+    ivaSel.value = target;
+  }
+
+  pf_scheduleDraftSave();
+}
+
+function pf_syncRowDisplay(inputEl, fieldName) {
+  const row = inputEl?.closest?.('tr');
+  if (!row) return;
+
+  if (fieldName === 'codigo') {
+    const codeDisp = row.querySelector('.pf-code-display');
+    if (codeDisp) codeDisp.textContent = (inputEl.value || '').trim() || '-';
+  } else if (fieldName === 'descripcion') {
+    const descDisp = row.querySelector('.pf-desc-display');
+    if (descDisp) descDisp.textContent = (inputEl.value || '').trim() || '-';
+  }
+
+  pf_scheduleDraftSave();
+}
+
+function pf_setRowFilled(row, filled) {
+  const empties = row.querySelectorAll('.pf-empty');
+  const edits = row.querySelectorAll('.pf-edit');
+  empties.forEach(el => el.classList.toggle('hidden', filled));
+  edits.forEach(el => el.classList.toggle('hidden', !filled));
+
+  const codeDisp = row.querySelector('.pf-code-display');
+  const descDisp = row.querySelector('.pf-desc-display');
+  const priceDisp = row.querySelector('.pf-price-display');
+  if (filled) {
+    if (codeDisp) codeDisp.classList.remove('text-gray-400');
+    if (descDisp) descDisp.classList.remove('text-gray-400');
+    if (priceDisp) priceDisp.classList.remove('text-gray-400');
+  } else {
+    if (codeDisp) codeDisp.classList.add('text-gray-400');
+    if (descDisp) descDisp.classList.add('text-gray-400');
+    if (priceDisp) priceDisp.classList.add('text-gray-400');
+  }
+}
+
+// --- Modal selección productos (reutilizado de factura) ---
+function pf_abrirModalProductos(){ 
+  console.log('🚪 ABRIENDO MODAL DE PRODUCTOS');
+  const m = document.getElementById('pf-modal-productos'); 
+  if (m) { 
+    m.style.display = 'block'; 
+    console.log('✅ Modal visible, cargando productos...');
+    pf_cargarProductosModal(); 
+  } else {
+    console.error('❌ No se encontró el modal pf-modal-productos');
+  }
+}
+
+function pf_cerrarModalProductos(){ 
+  console.log('🚪 CERRANDO MODAL DE PRODUCTOS');
+  const m = document.getElementById('pf-modal-productos'); 
+  if (m) { 
+    m.style.display = 'none'; 
+  }
+}
+
+function pf_setLoader(on){ 
+  const l = document.getElementById('pf-modal-loader'); 
+  if (l) l.style.display = on ? 'flex' : 'none'; 
+}
+
+function pf_cargarProductosModal(q){
+  console.log('🔄 CARGANDO PRODUCTOS EN MODAL, query:', q);
+  pf_setLoader(true);
+  const url = q && q.trim() ? `/inventario/buscar_producto/?q=${encodeURIComponent(q.trim())}` : `/inventario/buscar_producto/?all=1`;
+  console.log('🌐 URL de consulta:', url);
+  
+  fetch(url)
+    .then(r => {
+      console.log('📡 Respuesta recibida:', r.status, r.statusText);
+      return r.json();
+    })
+    .then(lista => {
+      console.log('📦 Productos recibidos:', lista?.length || 0);
+      pf_renderProductosModal(Array.isArray(lista) ? lista : []);
+    })
+    .catch(error => {
+      console.error('💥 Error al cargar productos:', error);
+      pf_renderProductosModal([]);
+    })
+    .finally(() => {
+      pf_setLoader(false);
+    });
+}
+function pf_renderProductosModal(lista){
+  console.log('🎨 RENDERIZANDO MODAL CON PRODUCTOS:', lista?.length || 0);
+  
+  const tbody = document.getElementById('pf-modal-tbody'); 
+  const vacio = document.getElementById('pf-modal-vacio');
+  
+  if (!tbody) {
+    console.error('❌ No se encontró tbody del modal pf-modal-tbody');
+    return; 
+  }
+  
+  // Limpiar contenido anterior
+  tbody.innerHTML = '';
+  
+  if (!lista || lista.length === 0) { 
+    console.log('📭 Sin productos para mostrar');
+    if (vacio) vacio.style.display = 'block'; 
+    return; 
+  } 
+  
+  if (vacio) vacio.style.display = 'none';
+  
+  console.log('📦 Creando filas para', lista.length, 'productos');
+
+  lista.forEach((item) => {
+    const tr = document.createElement('tr');
+    const precio = Number(item.precio || 0);
+    const iva = Number(item.iva_percent || 0);
+    const pIva = Number(item.precio_con_iva || (precio * (1 + iva)));
+    const tipo = item.tipo === 'servicio' ? '🔧' : '📦';
+
+    tr.innerHTML = `
+      <td style="text-align:center; padding: 6px;">
+        <button type="button" class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700">
+          <i class="fa fa-check"></i>
+        </button>
+      </td>
+      <td style="padding: 6px; font-size: 12px;">${item.codigo || ''}</td>
+      <td style="padding: 6px; font-size: 12px;">${tipo} ${(item.nombre || '').replace(/</g,'&lt;')}</td>
+      <td style="text-align:right; padding: 6px; font-size: 12px;">$${precio.toFixed(2)}</td>
+      <td style="text-align:right; padding: 6px; font-size: 12px;">$${pIva.toFixed(2)}</td>
+    `;
+
+    const button = tr.querySelector('button');
+    if (button) {
+      button.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        pf_seleccionarDesdeModal(item);
+      });
+    }
+    tbody.appendChild(tr);
+  });
+  
+  console.log('✅ Modal renderizado exitosamente con', lista.length, 'productos');
+}
+function pf_seleccionarDesdeModal(item) {
+  try {
+    console.log('🎯 SELECCIÓN DESDE MODAL:', item);
+    
+    // Validar que el item tenga los datos necesarios
+    if (!item) {
+      console.error('❌ Item es nulo o undefined');
+      alert('Error: Producto inválido');
+      return;
+    }
+    
+    // Cerrar modal
+    pf_cerrarModalProductos();
+    console.log('✅ Modal cerrado');
+    
+    // Preparar datos del producto
+    const precio = parseFloat(item.precio || 0);
+    const ivaPercent = parseFloat(item.iva_percent != null ? item.iva_percent : 0.15);
+    
+    if (isNaN(precio) || precio < 0) {
+      console.error('❌ Precio inválido:', precio);
+      alert('Error: Precio del producto inválido');
+      return;
+    }
+    
+    const linea = {
+      codigo: String(item.codigo || ''),
+      descripcion: String(item.nombre || ''),
+      producto_id: item.tipo === 'producto' ? String(item.id || '') : '',
+      servicio_id: item.tipo === 'servicio' ? String(item.id || '') : '',
+      cantidad: 1,
+      precio: precio,
+      descuento: 0
+    };
+    
+    console.log('📦 Datos preparados:', linea, 'IVA:', ivaPercent);
+    
+    // Buscar fila vacía manualmente
+    const tbody = document.getElementById('proforma-rows');
+    if (!tbody) {
+      console.error('❌ No se encontró tbody proforma-rows');
+      alert('Error: No se encontró la tabla de productos');
+      return;
+    }
+    
+    const rows = tbody.querySelectorAll('tr');
+    console.log('📊 Filas encontradas:', rows.length);
+    
+    let filaEncontrada = false;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const codigoInput = row.querySelector('input[name="codigo[]"]');
+      const descripcionInput = row.querySelector('input[name="descripcion[]"]');
+      
+      if (codigoInput && descripcionInput &&
+          (!codigoInput.value || codigoInput.value.trim() === '') &&
+          (!descripcionInput.value || descripcionInput.value.trim() === '')) {
+
+        console.log('✏️ Llenando fila #' + (i + 1));
+        pf_fillRow(row, linea, ivaPercent);
+        pf_recalc();
+        filaEncontrada = true;
+        break;
+      }
+    }
+    
+    if (!filaEncontrada) {
+      console.error('❌ No se encontró fila vacía');
+      alert('No hay filas vacías disponibles. Elimine un producto existente primero.');
+    } else {
+      console.log('🎉 PRODUCTO AGREGADO EXITOSAMENTE DESDE MODAL');
+    }
+    
+  } catch (e) {
+    console.error('💥 ERROR CRÍTICO al seleccionar producto del modal:', e);
+    alert('Error crítico al agregar el producto. Revise la consola para más detalles.');
+  }
+}
+function pf_buscarProducto() {
+  const codigo = document.getElementById('codigo_producto').value.trim();
+  
+  // Si no hay código, abrir modal para mostrar todos los productos
+  if (!codigo) {
+    pf_abrirModalProductos();
+    return;
+  }
+  
+  // Buscar producto específico por código
+  fetch(`/inventario/buscar_producto/?q=${encodeURIComponent(codigo)}`)
+    .then(r => {
+      if (!r.ok) throw new Error('Error en la respuesta del servidor');
+      return r.json();
+    })
+    .then(data => {
+      if (data.length > 0) {
+        const producto = data[0];
+        const displayInput = document.getElementById('producto_display');
+        
+        if (displayInput) {
+          displayInput.value = producto.nombre || '';
+        }
+        
+        // Agregar automáticamente el producto encontrado
+        const ivaPercent = parseFloat(producto.iva_percent || 0.15);
+        const linea = {
+          codigo: producto.codigo || '',
+          descripcion: producto.nombre || '',
+          producto_id: producto.tipo === 'producto' ? String(producto.id || '') : '',
+          servicio_id: producto.tipo === 'servicio' ? String(producto.id || '') : '',
+          cantidad: 1,
+          precio: parseFloat(producto.precio || 0),
+          descuento: 0
+        };
+        
+        pf_addRowPrefilled(linea, ivaPercent);
+        
+        // Limpiar campos
+        document.getElementById('codigo_producto').value = '';
+        if (displayInput) displayInput.value = '';
+        
+        console.log('Producto agregado:', producto);
+      } else {
+        alert('Producto no encontrado');
+      }
+    })
+    .catch(error => {
+      console.error('Error buscando producto:', error);
+      alert('Error al buscar producto. Intente nuevamente.');
+    });
+}
+function pf_agregarProducto(){
+  const codigo = document.getElementById('codigo_producto').value.trim();
+  const nombre = document.getElementById('producto').value.trim();
+  const precio = parseFloat(document.getElementById('producto').dataset.precio || '0');
+  if(!codigo || !nombre){ alert('Busque un producto válido.'); return; }
+  if(isNaN(precio) || precio <= 0){ alert('Precio inválido.'); return; }
+  // cantidad por defecto 1; si hay fila activa con cantidad escrita la respetamos
+  let cantidad = 1;
+  const active = document.activeElement && document.activeElement.closest && document.activeElement.closest('#proforma-rows tr');
+  if (active) {
+    const qEl = active.querySelector('input[name="cantidad[]"]');
+    const q = parseFloat((qEl?.value || '').replace(',', '.'));
+    if (!isNaN(q) && q > 0) cantidad = q;
+  }
+  const ivaPercent = parseFloat(document.getElementById('producto').dataset.ivaPercent || '0.15');
+  const linea = { codigo, descripcion: nombre, cantidad, precio, descuento: 0 };
+  pf_addRowPrefilled(linea, ivaPercent);
+
+  // limpiar buscador y enfocar a siguiente fila
+  document.getElementById('codigo_producto').value='';
+  const prod = document.getElementById('producto');
+  const display = document.getElementById('producto_display');
+  prod.value=''; prod.dataset.precio='0';
+  if(display) display.value='';
+  const inputs = Array.from(document.querySelectorAll('#proforma-rows input[name="codigo[]"]'));
+  const next = inputs.find(i => !i.value);
+  if (next) next.focus();
+}
+
+// ---- Lógica del grid y totales (antes en detallesProforma) ----
+function pf_addRowPrefilled(item, ivaPercent) {
+  const rows = document.querySelectorAll('#proforma-rows tr');
+  const active = document.activeElement && document.activeElement.closest('tr');
+  if (active && active.parentElement && active.parentElement.id === 'proforma-rows') {
+    pf_fillRow(active, item, ivaPercent);
+    pf_recalc();
+    return;
+  }
+  for (const r of rows) {
+    const codeInput = r.querySelector('input[name="codigo[]"]');
+    const descInput = r.querySelector('input[name="descripcion[]"]');
+    const productoIdInput = r.querySelector('input[name="producto_id[]"]');
+    const servicioIdInput = r.querySelector('input[name="servicio_id[]"]');
+    if (
+      codeInput && !codeInput.value &&
+      descInput && !descInput.value &&
+      (!productoIdInput || !productoIdInput.value) &&
+      (!servicioIdInput || !servicioIdInput.value)
+    ) {
+      pf_fillRow(r, item, ivaPercent);
+      pf_recalc();
+      return;
+    }
+  }
+  if (rows.length) {
+    pf_fillRow(rows[rows.length - 1], item, ivaPercent);
+    pf_recalc();
+  }
+}
+
+function pf_fillRow(row, item, ivaPercent) {
+  const code = row.querySelector('input[name="codigo[]"]');
+  const desc = row.querySelector('input[name="descripcion[]"]');
+  const productoId = row.querySelector('input[name="producto_id[]"]');
+  const servicioId = row.querySelector('input[name="servicio_id[]"]');
+  const qty = row.querySelector('input[name="cantidad[]"]');
+  const price = row.querySelector('input[name="precio[]"]');
+  const disc = row.querySelector('input[name="descuento[]"]');
+  const ivaHidden = row.querySelector('input[name="iva[]"]');
+  const ivaSel = row.querySelector('.pf-iva-select');
+
+  if (code) code.value = item.codigo || '';
+  if (desc) desc.value = item.descripcion || '';
+  if (productoId) productoId.value = item.producto_id || '';
+  if (servicioId) servicioId.value = item.servicio_id || '';
+  if (qty) qty.value = item.cantidad != null ? item.cantidad : 1;
+  if (price) price.value = (item.precio != null ? Number(item.precio) : 0).toFixed(2);
+  if (disc) disc.value = (item.descuento != null ? Number(item.descuento) : 0).toFixed(2);
+
+  pf_syncRowDisplay(code, 'codigo');
+  pf_syncRowDisplay(desc, 'descripcion');
+
+  const priceDisp = row.querySelector('.pf-price-display');
+  if (priceDisp) {
+    const p = parseFloat((price?.value || '').replace(',', '.')) || 0;
+    priceDisp.textContent = `$${p.toFixed(2)}`;
+  }
+
+  const ivaP = (ivaPercent != null ? Number(ivaPercent) : 0.15);
+  if (ivaHidden) ivaHidden.value = String(ivaP);
+  if (ivaSel) ivaSel.value = String(ivaP);
+  pf_setRowIva(row, ivaP);
+
+  pf_setRowFilled(row, true);
+  pf_scheduleDraftSave();
+}
+
+function pf_recalc() {
+  const rows = document.querySelectorAll('#proforma-rows tr');
+  let subTotal = 0, totalDesc = 0, subNeto = 0, totalConIva = 0;
+
+  rows.forEach(r => {
+    const qty = parseFloat((r.querySelector('input[name="cantidad[]"]')?.value || '').replace(',', '.')) || 0;
+    const price = parseFloat((r.querySelector('input[name="precio[]"]')?.value || '').replace(',', '.')) || 0;
+    const descPct = parseFloat((r.querySelector('input[name="descuento[]"]')?.value || '').replace(',', '.')) || 0;
+    const iva = parseFloat(r.querySelector('input[name="iva[]"]')?.value || '0.15') || 0.15;
+    if (qty <= 0 || price <= 0) {
+      const totalEl = r.querySelector('.pf-total');
+      if (totalEl) totalEl.textContent = '$0.00';
+      return;
+    }
+
+    const base = qty * price; // sin IVA
+    const descVal = Math.max(0, base * (descPct / 100));
+    const neto = base - descVal;
+    const conIva = neto * (1 + iva);
+
+    subTotal += base;
+    totalDesc += descVal;
+    subNeto += neto;
+    totalConIva += conIva;
+
+    const totalEl = r.querySelector('.pf-total');
+    if (totalEl) totalEl.textContent = `$${conIva.toFixed(2)}`;
+  });
+
+  document.getElementById('pf_subtotal').textContent = subTotal.toFixed(2);
+  document.getElementById('pf_total_desc').textContent = totalDesc.toFixed(2);
+  document.getElementById('pf_subtotal_neto').textContent = subNeto.toFixed(2);
+  document.getElementById('pf_importe_total').textContent = totalConIva.toFixed(2);
+
+  pf_scheduleDraftSave();
+}
+
+// Navegación con Enter
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement) && !(el instanceof HTMLSelectElement)) return;
+  const cells = Array.from(document.querySelectorAll('#proforma-rows input, #proforma-rows select'))
+    .filter(i => !(i instanceof HTMLInputElement) || !i.readOnly); // saltar campos readonly
+  const idx = cells.indexOf(el);
+  if (idx >= 0) {
+    e.preventDefault();
+    const next = cells[idx + 1];
+    if (next) next.focus();
+  }
+});
+
+// --- Funciones de acciones de proforma ---
+function limpiarProforma() {
+  if (confirm('¿Está seguro de que desea limpiar todos los campos de la proforma?')) {
+    // Limpiar campos del cliente
+    const identificacion = document.getElementById('id_identificacion_cliente');
+    const nombreCliente = document.getElementById('id_nombre_cliente');
+    const correoCliente = document.getElementById('id_correo_cliente');
+    const clienteId = document.getElementById('cliente_id');
+    const concepto = document.getElementById('id_concepto');
+    const observaciones = document.getElementById('id_observaciones');
+    
+    if (identificacion) identificacion.value = '';
+    if (nombreCliente) nombreCliente.value = '';
+    if (correoCliente) correoCliente.value = '';
+    if (clienteId) clienteId.value = '';
+    if (concepto) concepto.value = '';
+    if (observaciones) observaciones.value = '';
+    
+    // Limpiar campos de búsqueda de productos
+    const codigoProd = document.getElementById('codigo_producto');
+    const prodDisplay = document.getElementById('producto_display');
+    if (codigoProd) codigoProd.value = '';
+    if (prodDisplay) prodDisplay.value = '';
+    
+    // Limpiar todas las filas de productos
+    const rows = document.querySelectorAll('#proforma-rows tr');
+    rows.forEach(row => {
+      const inputs = row.querySelectorAll('input');
+      inputs.forEach(input => {
+        if (input.name === 'iva[]') input.value = '0.15';
+        else input.value = '';
+      });
+
+      const codeDisp = row.querySelector('.pf-code-display');
+      const descDisp = row.querySelector('.pf-desc-display');
+      const priceDisp = row.querySelector('.pf-price-display');
+      const totalSpan = row.querySelector('.pf-total');
+      if (codeDisp) codeDisp.textContent = '-';
+      if (descDisp) descDisp.textContent = '-';
+      if (priceDisp) priceDisp.textContent = '$0.00';
+      if (totalSpan) totalSpan.textContent = '$0.00';
+
+      pf_setRowIva(row, 0.15);
+
+      pf_setRowFilled(row, false);
+    });
+    
+    // Recalcular totales
+    pf_recalc();
+    
+    // Regenerar código de proforma
+    generarCodigoProforma();
+    
+    console.log('✨ Proforma limpiada completamente');
+
+    pf_clearDraft();
+  }
+}
+
+function pf_resetProformaSinConfirmacion() {
+  // Misma lógica de limpiarProforma pero sin confirm y usada tras guardar
+  const identificacion = document.getElementById('id_identificacion_cliente');
+  const nombreCliente = document.getElementById('id_nombre_cliente');
+  const correoCliente = document.getElementById('id_correo_cliente');
+  const clienteId = document.getElementById('cliente_id') || document.querySelector('input[name="cliente_id"]');
+  const concepto = document.getElementById('id_concepto');
+  const observaciones = document.getElementById('id_observaciones');
+  if (identificacion) identificacion.value = '';
+  if (nombreCliente) nombreCliente.value = '';
+  if (correoCliente) correoCliente.value = '';
+  if (clienteId) clienteId.value = '';
+  if (concepto) concepto.value = '';
+  if (observaciones) observaciones.value = '';
+
+  const codigoProd = document.getElementById('codigo_producto');
+  const prodDisplay = document.getElementById('producto_display');
+  if (codigoProd) codigoProd.value = '';
+  if (prodDisplay) prodDisplay.value = '';
+
+  const rows = document.querySelectorAll('#proforma-rows tr');
+  rows.forEach(row => {
+    const inputs = row.querySelectorAll('input');
+    inputs.forEach(input => {
+      if (input.name === 'iva[]') input.value = '0.15';
+      else input.value = '';
+    });
+
+    const codeDisp = row.querySelector('.pf-code-display');
+    const descDisp = row.querySelector('.pf-desc-display');
+    const priceDisp = row.querySelector('.pf-price-display');
+    const totalSpan = row.querySelector('.pf-total');
+    if (codeDisp) codeDisp.textContent = '-';
+    if (descDisp) descDisp.textContent = '-';
+    if (priceDisp) priceDisp.textContent = '$0.00';
+    if (totalSpan) totalSpan.textContent = '$0.00';
+    pf_setRowIva(row, 0.15);
+    pf_setRowFilled(row, false);
+  });
+
+  pf_recalc();
+  generarCodigoProforma();
+  pf_clearDraft();
+}
+
+function duplicarProforma() {
+  alert('Función duplicar proforma en desarrollo. Se creará una copia de la proforma actual.');
+  console.log('📋 Duplicando proforma...');
+}
+
+function vistaPreviaProforma() {
+  const form = document.getElementById('formProforma');
+  if (!form) {
+    alert('Error: No se encontró el formulario');
+    return;
+  }
+  
+  // Crear un formulario temporal para vista previa
+  const tempForm = form.cloneNode(true);
+  tempForm.target = '_blank';
+  tempForm.action = form.action + '?preview=1';
+  
+  document.body.appendChild(tempForm);
+  tempForm.submit();
+  document.body.removeChild(tempForm);
+  
+  console.log('👁️ Abriendo vista previa de proforma...');
+}
+
+function imprimirProforma() {
+  if (confirm('¿Desea guardar la proforma antes de imprimir?')) {
+    // Guardar primero, luego imprimir
+    const form = document.getElementById('formProforma');
+    if (form) {
+      const tempForm = form.cloneNode(true);
+      tempForm.target = '_blank';
+      tempForm.action = form.action + '?print=1';
+      
+      document.body.appendChild(tempForm);
+      tempForm.submit();
+      document.body.removeChild(tempForm);
+    }
+  }
+  console.log('🖨️ Preparando impresión de proforma...');
+}
+
+function exportarPDF() {
+  const form = document.getElementById('formProforma');
+  if (!form) {
+    alert('Error: No se encontró el formulario');
+    return;
+  }
+  
+  // Crear formulario temporal para PDF
+  const tempForm = form.cloneNode(true);
+  tempForm.target = '_blank';
+  tempForm.action = form.action + '?pdf=1';
+  
+  document.body.appendChild(tempForm);
+  tempForm.submit();
+  document.body.removeChild(tempForm);
+  
+  console.log('📄 Generando PDF de proforma...');
+}
+
+// Función para eliminar una fila de producto
+let pf_filaAEliminar = null; // Variable global para guardar referencia de la fila
+
+function pf_eliminarFila(button) {
+  try {
+    console.log('🗑️ Solicitando eliminación de fila...');
+    
+    const row = button.closest('tr');
+    if (!row) {
+      console.error('❌ No se encontró la fila a eliminar');
+      return;
+    }
+    
+    // Verificar si la fila tiene datos
+    const codigoInput = row.querySelector('input[name="codigo[]"]');
+    const descripcionInput = row.querySelector('input[name="descripcion[]"]');
+    
+    const tieneDatos = (codigoInput && codigoInput.value.trim()) || 
+                      (descripcionInput && descripcionInput.value.trim());
+    
+    if (tieneDatos) {
+      // Guardar referencia de la fila y mostrar modal
+      pf_filaAEliminar = row;
+      
+      // Llenar información del modal
+      const codigo = codigoInput ? codigoInput.value.trim() : '';
+      const descripcion = descripcionInput ? descripcionInput.value.trim() : '';
+      
+      document.getElementById('pf-eliminar-codigo').textContent = codigo || '(Sin código)';
+      document.getElementById('pf-eliminar-descripcion').textContent = descripcion || '(Sin descripción)';
+      
+      // Mostrar modal
+      document.getElementById('pf-modal-confirmar-eliminacion').style.display = 'block';
+    } else {
+      // Si no hay datos, eliminar directamente sin confirmación
+      pf_ejecutarEliminacion(row);
+    }
+    
+  } catch (error) {
+    console.error('💥 Error al solicitar eliminación:', error);
+    alert('Error al procesar la eliminación. Intente nuevamente.');
+  }
+}
+
+function pf_cancelarEliminacion() {
+  console.log('❌ Eliminación cancelada por el usuario');
+  document.getElementById('pf-modal-confirmar-eliminacion').style.display = 'none';
+  pf_filaAEliminar = null;
+}
+
+function pf_confirmarEliminacion() {
+  console.log('✅ Eliminación confirmada por el usuario');
+  
+  if (pf_filaAEliminar) {
+    pf_ejecutarEliminacion(pf_filaAEliminar);
+    pf_filaAEliminar = null;
+  }
+  
+  document.getElementById('pf-modal-confirmar-eliminacion').style.display = 'none';
+}
+
+function pf_ejecutarEliminacion(row) {
+  try {
+    console.log('🗑️ Ejecutando eliminación de fila...');
+    
+    // Limpiar todos los campos de la fila (incluye hidden)
+    const inputs = row.querySelectorAll('input');
+    inputs.forEach(input => {
+      if (input.name === 'iva[]') input.value = '0.15';
+      else input.value = '';
+    });
+
+    // Resetear displays
+    const codeDisp = row.querySelector('.pf-code-display');
+    const descDisp = row.querySelector('.pf-desc-display');
+    const priceDisp = row.querySelector('.pf-price-display');
+    const totalSpan = row.querySelector('.pf-total');
+
+    if (codeDisp) codeDisp.textContent = '-';
+    if (descDisp) descDisp.textContent = '-';
+    if (priceDisp) priceDisp.textContent = '$0.00';
+    if (totalSpan) totalSpan.textContent = '$0.00';
+
+    pf_setRowIva(row, 0.15);
+
+    pf_setRowFilled(row, false);
+    
+    // Recalcular totales
+    pf_recalc();
+
+    pf_scheduleDraftSave();
+    
+    console.log('✅ Fila eliminada exitosamente');
+    
+  } catch (error) {
+    console.error('💥 Error al ejecutar eliminación:', error);
+    alert('Error al eliminar el producto. Intente nuevamente.');
+  }
+}
+
+// Función para generar código de proforma automáticamente
+function generarCodigoProforma() {
+  console.log('🔢 Generando código de proforma...');
+  const codigoInput = document.getElementById('codigo_proforma');
+  const nextFromServer = (window.PROFORMA_NEXT_CODE || '').trim();
+  if (codigoInput) {
+    if (nextFromServer) {
+      codigoInput.value = nextFromServer;
+      console.log('✅ Código de proforma desde backend:', nextFromServer);
+    } else if (!codigoInput.value) {
+      codigoInput.value = 'PR000001';
+    }
+  }
+}
+
+// ===== FUNCIÓN PARA GUARDAR PROFORMA =====
+function pf_guardarProforma() {
+  console.log('💾 Iniciando proceso de guardado de proforma...');
+  
+  try {
+    // 1. Validar que haya productos
+    const productosTabla = document.querySelectorAll('#proforma-rows tr');
+    console.log('🔍 Filas encontradas:', productosTabla.length);
+    
+    // Filtrar filas con producto real (código visible o vínculo por ID)
+    const filasConProductos = Array.from(productosTabla).filter(fila => {
+      const codigoInput = fila.querySelector('input[name="codigo[]"]');
+      const productoIdInput = fila.querySelector('input[name="producto_id[]"]');
+      const servicioIdInput = fila.querySelector('input[name="servicio_id[]"]');
+      const tieneCodigo = codigoInput && codigoInput.value.trim() !== '';
+      const tieneProductoId = productoIdInput && productoIdInput.value.trim() !== '';
+      const tieneServicioId = servicioIdInput && servicioIdInput.value.trim() !== '';
+      return tieneCodigo || tieneProductoId || tieneServicioId;
+    });
+    
+    console.log('📦 Filas con productos:', filasConProductos.length);
+    
+    if (filasConProductos.length === 0) {
+      alert('❌ Debe agregar al menos un producto a la proforma');
+      return;
+    }
+
+    // 2. Validar datos del cliente básicamente
+    const identificacionInput = document.querySelector('input[name="identificacion_cliente"]');
+    const nombreInput = document.querySelector('input[name="nombre_cliente"]');
+    
+    if (!identificacionInput?.value?.trim() || !nombreInput?.value?.trim()) {
+      alert('❌ Debe seleccionar o ingresar datos de cliente válidos');
+      return;
+    }
+
+    // 3. Proceder directamente con el guardado (el facturador ya está autenticado en sesión)
+    pf_procederGuardado();
+    
+  } catch (error) {
+    console.error('💥 Error en pf_guardarProforma:', error);
+    alert('❌ Error inesperado al guardar. Intente nuevamente.');
+  }
+}
+
+function pf_procederGuardado() {
+  console.log('💾 Procediendo con el guardado de la proforma...');
+  
+  try {
+    // Obtener datos del cliente
+    const clienteData = {};
+    const clienteIdInput = document.querySelector('input[name="cliente_id"]');
+    const identificacionInput = document.querySelector('input[name="identificacion_cliente"]');
+    const nombreInput = document.querySelector('input[name="nombre_cliente"]');
+    const correoInput = document.querySelector('input[name="correo_cliente"]');
+    
+    if (clienteIdInput && clienteIdInput.value) {
+      clienteData.id = clienteIdInput.value;
+    }
+    if (identificacionInput && identificacionInput.value) {
+      clienteData.identificacion = identificacionInput.value;
+    }
+    if (nombreInput && nombreInput.value) {
+      clienteData.nombre = nombreInput.value;
+    }
+    if (correoInput && correoInput.value) {
+      clienteData.correo = correoInput.value;
+    }
+    
+    console.log('👤 Datos del cliente:', clienteData);
+    
+    // Obtener productos de la tabla
+    const productosTabla = document.querySelectorAll('#proforma-rows tr');
+    const productos = [];
+    
+    productosTabla.forEach(fila => {
+      const codigoInput = fila.querySelector('input[name="codigo[]"]');
+      const descripcionInput = fila.querySelector('input[name="descripcion[]"]');
+      const productoIdInput = fila.querySelector('input[name="producto_id[]"]');
+      const servicioIdInput = fila.querySelector('input[name="servicio_id[]"]');
+      const cantidadInput = fila.querySelector('input[name="cantidad[]"]');
+      const precioInput = fila.querySelector('input[name="precio[]"]');
+      const descuentoInput = fila.querySelector('input[name="descuento[]"]');
+      const ivaHidden = fila.querySelector('input[name="iva[]"]');
+
+      const codigo = (codigoInput?.value || '').trim();
+      const productoId = (productoIdInput?.value || '').trim();
+      const servicioId = (servicioIdInput?.value || '').trim();
+
+      if (codigo || productoId || servicioId) {
+        productos.push({
+          codigo,
+          descripcion: descripcionInput?.value || '',
+          producto_id: productoId || null,
+          servicio_id: servicioId || null,
+          cantidad: parseFloat(cantidadInput?.value || '1'),
+          precio: parseFloat(precioInput?.value || '0'),
+          descuento: parseFloat(descuentoInput?.value || '0'),
+          iva: parseFloat(ivaHidden?.value || '0.15')
+        });
+      }
+    });
+    
+    console.log('📦 Productos:', productos);
+    
+    // Obtener observaciones
+    const observacionesInput = document.querySelector('textarea[name="observaciones"]');
+    const observaciones = observacionesInput?.value || '';
+    
+    // Enviar datos al servidor
+    const datosProforma = {
+      cliente: clienteData,
+      productos: productos,
+      observaciones: observaciones,
+      vendedor: document.getElementById('id_vendedor')?.value || null
+    };
+    
+    console.log('📤 Enviando datos al servidor:', datosProforma);
+    
+    fetch('/inventario/proformas/emitir/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+      },
+      body: JSON.stringify(datosProforma)
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        alert('✅ Proforma guardada exitosamente');
+        // Borrar borrador local antes de salir
+        try { pf_clearDraft(); } catch (e) {}
+        // Ir a vista previa (proforma guardada)
+        const url = data.redirect_url || (data.proforma_id ? (`/inventario/proformas/ver/${data.proforma_id}/`) : null);
+        if (url) {
+          window.location.href = url;
+          return;
+        }
+      } else {
+        alert('❌ Error al guardar: ' + (data.message || 'Error desconocido'));
+      }
+    })
+    .catch(error => {
+      console.error('💥 Error en guardar proforma:', error);
+      alert('❌ Error de conexión al guardar la proforma. Verifique su conexión e intente nuevamente.');
+    });
+    
+  } catch (error) {
+    console.error('💥 Error en pf_procederGuardado:', error);
+    alert('❌ Error inesperado al guardar. Intente nuevamente.');
+  }
+}
+  
+  // TODO: Implementar consulta al backend cuando esté disponible
+  /*
+  fetch('/inventario/obtener_ultimo_codigo_proforma/')
+    .then(response => response.json())
+    .then(data => {
+      let nuevoCodigo = 'PR00001'; // Código por defecto
+      
+      if (data.ultimo_codigo) {
+        console.log('📋 Último código encontrado:', data.ultimo_codigo);
+        
+        // Extraer el número del último código (PR00001 -> 1)
+        const match = data.ultimo_codigo.match(/PR(\d+)/);
+        if (match) {
+          const ultimoNumero = parseInt(match[1]);
+          const nuevoNumero = ultimoNumero + 1;
+          nuevoCodigo = `PR${String(nuevoNumero).padStart(5, '0')}`;
+        }
+      }
+      
+      console.log('✅ Nuevo código generado:', nuevoCodigo);
+      
+      // Asignar el nuevo código al campo
+      const codigoInput = document.getElementById('codigo_proforma');
+      if (codigoInput) {
+        codigoInput.value = nuevoCodigo;
+      }
+    })
+    .catch(error => {
+      console.error('❌ Error al generar código de proforma:', error);
+      // En caso de error, usar código por defecto
+      const codigoInput = document.getElementById('codigo_proforma');
+      if (codigoInput && !codigoInput.value) {
+        codigoInput.value = 'PR00001';
+      }
+    });
+  */
+</script>
+
+<!-- Modal productos para Proforma -->
+<div id="pf-modal-productos" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1050;">
+  <div style="background:#fff; width:95%; max-width:980px; max-height:85vh; overflow:hidden; border-radius:6px; box-shadow:0 10px 25px rgba(0,0,0,.2); margin:40px auto;">
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-bottom:1px solid #e5e7eb;">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <i class="fa fa-list-alt" aria-hidden="true"></i>
+        <strong>Seleccionar producto o servicio</strong>
+      </div>
+      <button type="button" id="pf-modal-btn-cerrar" class="inline-flex items-center px-2 py-1 border border-gray-300 text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">
+        <i class="fa fa-times"></i>
+      </button>
+    </div>
+    <div style="padding:10px 12px; border-bottom:1px solid #e5e7eb; display:flex; gap:8px; align-items:center;">
+      <label style="margin:0; font-size:.85rem;">Buscar:</label>
+      <input id="pf-modal-buscar-input" type="text" placeholder="Código o nombre (parcial o completo)" style="flex:1; min-width:160px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px;">
+      <button type="button" id="pf-modal-buscar-btn" class="inline-flex items-center px-3 py-1 border border-transparent text-xs font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700">
+        <i class="fa fa-search mr-1"></i> Buscar
+      </button>
+    </div>
+    <div class="table-responsive" style="max-height:65vh; overflow:auto;">
+      <table class="min-w-full divide-y divide-gray-200" style="margin:0;">
+        <thead class="bg-gray-50">
+          <tr>
+            <th style="width:40px; padding: 8px; text-align: center; font-size: 11px;">✓</th>
+            <th style="width:140px; padding: 8px; text-align: left; font-size: 11px;">Código</th>
+            <th style="padding: 8px; text-align: left; font-size: 11px;">Descripción</th>
+            <th style="width:110px; padding: 8px; text-align: right; font-size: 11px;">Precio</th>
+            <th style="width:110px; padding: 8px; text-align: right; font-size: 11px;">Precio c/IVA</th>
+          </tr>
+        </thead>
+        <tbody id="pf-modal-tbody" class="bg-white divide-y divide-gray-200"></tbody>
+      </table>
+    </div>
+    <div id="pf-modal-vacio" style="display:none; padding:16px; color:#64748b; text-align:center;">
+      <i class="fa fa-inbox" style="font-size: 48px; opacity: 0.3; display: block; margin-bottom: 10px;"></i>
+      Sin resultados.
+    </div>
+  </div>
+  <div id="pf-modal-loader" style="position:absolute; inset:0; display:none; align-items:center; justify-content:center; background: rgba(255,255,255,0.8);">
+    <div style="border: 4px solid #f3f4f6; border-top: 4px solid #3b82f6; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite;"></div>
+  </div>
+</div>
+
+<style>
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+</style>
+
+<!-- Modal de confirmación de eliminación -->
+<div id="pf-modal-confirmar-eliminacion" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:1060;">
+  <div style="background:#fff; width:90%; max-width:450px; border-radius:8px; box-shadow:0 15px 35px rgba(0,0,0,.1); margin:15vh auto; position:relative; z-index:1061;">
+    <!-- Header -->
+    <div style="display:flex; align-items:center; justify-content:center; padding:20px 20px 15px; border-bottom:1px solid #e5e7eb; background:#fef2f2; border-radius:8px 8px 0 0;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div style="width:40px; height:40px; background:#fee2e2; border-radius:50%; display:flex; align-items:center; justify-content:center;">
+          <i class="fa fa-exclamation-triangle" style="color:#dc2626; font-size:18px;"></i>
+        </div>
+        <div>
+          <h3 style="margin:0; color:#dc2626; font-size:16px; font-weight:600;">Confirmar eliminación</h3>
+          <p style="margin:2px 0 0; color:#7f1d1d; font-size:12px;">Esta acción no se puede deshacer</p>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Contenido -->
+    <div style="padding:20px;">
+      <p style="margin:0; color:#374151; font-size:14px; line-height:1.5; text-align:center;">
+        ¿Está seguro de que desea eliminar este producto de la proforma?
+      </p>
+      <div id="pf-producto-eliminar-info" style="background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px; padding:12px; margin:15px 0; font-size:12px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+          <strong style="color:#374151;">Código:</strong>
+          <span id="pf-eliminar-codigo" style="color:#6b7280;"></span>
+        </div>
+        <div style="display:flex; justify-content:space-between;">
+          <strong style="color:#374151;">Descripción:</strong>
+          <span id="pf-eliminar-descripcion" style="color:#6b7280; text-align:right; max-width:250px; word-wrap:break-word;"></span>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Footer con botones -->
+    <div style="display:flex; justify-content:flex-end; gap:10px; padding:0 20px 20px; border-radius:0 0 8px 8px;">
+      <button type="button" onclick="pf_cancelarEliminacion()" 
+              style="padding:8px 16px; border:1px solid #d1d5db; background:#fff; color:#374151; border-radius:6px; font-size:12px; cursor:pointer; transition:all 0.15s;">
+        <i class="fa fa-times mr-1"></i>Cancelar
+      </button>
+      <button type="button" onclick="pf_confirmarEliminacion()" 
+              style="padding:8px 16px; border:1px solid #dc2626; background:#dc2626; color:#fff; border-radius:6px; font-size:12px; cursor:pointer; transition:all 0.15s;">
+        <i class="fa fa-trash mr-1"></i>Eliminar
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}

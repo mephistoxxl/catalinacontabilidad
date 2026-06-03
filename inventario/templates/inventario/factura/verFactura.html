@@ -1,0 +1,836 @@
+{% extends "inventario/comun/base.html" %}
+{% load math_filters %}
+
+{% block content %}
+<div class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4 pt-0 pb-24">
+    <div class="max-w-6xl mx-auto">
+        <!-- Mensajes (un solo modal) -->
+        {% if messages %}
+        {% for message in messages %}
+            {% if forloop.first %}
+        <div id="catalina-flash-modal" data-tone="{{ message.tags }}" data-estado-sri="{{ factura.estado_sri|default:'' }}" data-factura-id="{{ factura.id }}" class="fixed inset-0 z-[9999] hidden" aria-hidden="true">
+            <style>
+                @keyframes catalinaFlashPop {
+                    0% { transform: translateY(16px) scale(0.96); opacity: 0; }
+                    60% { transform: translateY(-2px) scale(1.01); opacity: 1; }
+                    100% { transform: translateY(0) scale(1); opacity: 1; }
+                }
+                @keyframes catalinaFlashFade {
+                    0% { opacity: 0; }
+                    100% { opacity: 1; }
+                }
+                .catalina-flash-open #catalina-flash-backdrop { animation: catalinaFlashFade 180ms ease-out both; }
+                .catalina-flash-open #catalina-flash-card { animation: catalinaFlashPop 260ms cubic-bezier(.2,.9,.2,1) both; }
+            </style>
+            <div id="catalina-flash-backdrop" class="absolute inset-0 bg-black/50 backdrop-blur-[2px] opacity-0 transition-opacity duration-200"></div>
+            <div class="relative min-h-full flex items-center justify-center p-4">
+                <div id="catalina-flash-card" class="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-gray-200 ring-1 ring-gray-200 overflow-hidden transform opacity-0 translate-y-2 scale-[0.98] transition-all duration-200">
+                    <div id="catalina-flash-header" class="px-4 py-2 border-b border-gray-200 bg-gray-50">
+                        <div class="flex items-center justify-end gap-3">
+                            <button type="button" id="catalina-flash-close" class="w-9 h-9 rounded-lg bg-white/70 hover:bg-white text-gray-500 hover:text-gray-800 border border-gray-200" aria-label="Cerrar">
+                                <i class="fa fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="px-4 py-4">
+                        <div class="flex flex-col items-center text-center gap-2">
+                            <div id="catalina-flash-bigIcon" class="w-14 h-14 rounded-3xl bg-gray-100 flex items-center justify-center">
+                                <i id="catalina-flash-bigIconI" class="fas fa-check-circle text-gray-700 text-5xl"></i>
+                            </div>
+                            <div class="leading-tight">
+                                <h3 id="catalina-flash-title" class="text-sm font-extrabold text-gray-900">Resultado</h3>
+                                <p id="catalina-flash-subtitle" class="text-[11px] text-gray-600">Resultado de la emisión</p>
+                            </div>
+                            <div class="text-xs text-gray-800 leading-snug">
+{% for m in messages %}{{ m }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-4 py-2 border-t border-gray-200 bg-white flex items-center justify-end gap-2">
+                        <button type="button" id="catalina-flash-ok" class="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-xs font-bold text-white shadow-sm">
+                            Entendido
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            (function () {
+                const modal = document.getElementById('catalina-flash-modal');
+                const backdrop = document.getElementById('catalina-flash-backdrop');
+                const card = document.getElementById('catalina-flash-card');
+                const header = document.getElementById('catalina-flash-header');
+                const title = document.getElementById('catalina-flash-title');
+                const btnClose = document.getElementById('catalina-flash-close');
+                const btnOk = document.getElementById('catalina-flash-ok');
+                if (!modal || !backdrop || !card || !header || !title || !btnClose || !btnOk) return;
+
+                const toneRaw = String(modal.dataset.tone || '').toLowerCase();
+                const estadoSriRaw = String(modal.dataset.estadoSri || '').toUpperCase().trim();
+                const tone = toneRaw.includes('error') ? 'error'
+                    : toneRaw.includes('warning') ? 'warning'
+                    : toneRaw.includes('info') ? 'info'
+                    : 'success';
+
+                // Detectar estado principal desde el estado SRI (fallback al texto si no existe)
+                const textAll = (card.innerText || '').toUpperCase();
+                const estado = estadoSriRaw
+                    ? (estadoSriRaw.includes('AUTORIZAD') ? 'AUTORIZADO'
+                        : (estadoSriRaw.includes('PENDIENTE') || estadoSriRaw.includes('RECIBIDA')) ? 'PENDIENTE' : 'OTRO')
+                    : (textAll.includes('AUTORIZADO') || textAll.includes('AUTORIZADA')
+                        ? 'AUTORIZADO'
+                        : (textAll.includes('PENDIENTE') || textAll.includes('RECIBIDA'))
+                            ? 'PENDIENTE'
+                            : 'OTRO');
+
+                // Iconos compatibles con FontAwesome 4/5 (no FA6)
+                const themes = {
+                    success: {
+                        title: 'Listo',
+                        headerBg: 'bg-emerald-50',
+                        border: 'border-emerald-200',
+                        ring: 'ring-emerald-200',
+                        icon: 'fas fa-check-circle',
+                        iconBg: 'bg-emerald-100',
+                        iconText: 'text-emerald-700',
+                        button: 'bg-emerald-600 hover:bg-emerald-700'
+                    },
+                    info: {
+                        title: 'Información',
+                        headerBg: 'bg-blue-50',
+                        border: 'border-blue-200',
+                        ring: 'ring-blue-200',
+                        icon: 'fas fa-info-circle',
+                        iconBg: 'bg-blue-100',
+                        iconText: 'text-blue-700',
+                        button: 'bg-blue-600 hover:bg-blue-700'
+                    },
+                    warning: {
+                        title: 'Atención',
+                        headerBg: 'bg-amber-50',
+                        border: 'border-amber-200',
+                        ring: 'ring-amber-200',
+                        icon: 'fas fa-exclamation-triangle',
+                        iconBg: 'bg-amber-100',
+                        iconText: 'text-amber-700',
+                        button: 'bg-amber-600 hover:bg-amber-700'
+                    },
+                    error: {
+                        title: 'No se pudo completar',
+                        headerBg: 'bg-red-50',
+                        border: 'border-red-200',
+                        ring: 'ring-red-200',
+                        icon: 'fas fa-times-circle',
+                        iconBg: 'bg-red-100',
+                        iconText: 'text-red-700',
+                        button: 'bg-red-600 hover:bg-red-700'
+                    }
+                };
+
+                const theme = themes[tone] || themes.success;
+                // Título específico si está AUTORIZADO o PENDIENTE
+                if (estado === 'AUTORIZADO') {
+                    title.textContent = 'Factura autorizada';
+                } else if (estado === 'PENDIENTE') {
+                    title.textContent = 'Factura enviada al SRI';
+                } else {
+                    title.textContent = theme.title;
+                }
+
+                const borderClasses = ['border-gray-200', 'border-emerald-200', 'border-blue-200', 'border-amber-200', 'border-red-200'];
+                const ringClasses = ['ring-gray-200', 'ring-emerald-200', 'ring-blue-200', 'ring-amber-200', 'ring-red-200'];
+                const headerBgClasses = ['bg-gray-50', 'bg-emerald-50', 'bg-blue-50', 'bg-amber-50', 'bg-red-50'];
+                const iconBgClasses = ['bg-gray-100', 'bg-emerald-100', 'bg-blue-100', 'bg-amber-100', 'bg-red-100'];
+                const iconTextClasses = ['text-gray-700', 'text-emerald-700', 'text-blue-700', 'text-amber-700', 'text-red-700'];
+                const buttonBgClasses = ['bg-gray-900', 'hover:bg-gray-800', 'bg-emerald-600', 'hover:bg-emerald-700', 'bg-blue-600', 'hover:bg-blue-700', 'bg-amber-600', 'hover:bg-amber-700', 'bg-red-600', 'hover:bg-red-700'];
+
+                card.classList.remove(...borderClasses);
+                card.classList.add(theme.border);
+                card.classList.remove(...ringClasses);
+                card.classList.add(theme.ring);
+                header.classList.remove(...headerBgClasses);
+                header.classList.add(theme.headerBg);
+
+                const bigWrap = document.getElementById('catalina-flash-bigIcon');
+                const bigI = document.getElementById('catalina-flash-bigIconI');
+                if (bigWrap && bigI) {
+                    bigWrap.classList.remove(...iconBgClasses);
+                    bigWrap.classList.add(theme.iconBg);
+                    bigI.classList.remove(...iconTextClasses);
+                    bigI.classList.add(theme.iconText);
+                    // Estado manda el ícono grande
+                    if (estado === 'AUTORIZADO') {
+                        bigI.className = `fas fa-check-circle ${theme.iconText} text-4xl`;
+                    } else if (estado === 'PENDIENTE') {
+                        bigI.className = `far fa-clock ${theme.iconText} text-4xl`;
+                    } else {
+                        bigI.className = `${theme.icon} ${theme.iconText} text-4xl`;
+                    }
+                }
+                btnOk.classList.remove(...buttonBgClasses);
+                btnOk.classList.add(...theme.button.split(' '));
+
+                function closeModal() {
+                    modal.classList.remove('catalina-flash-open');
+                    backdrop.classList.remove('opacity-100');
+                    card.classList.remove('opacity-100', 'translate-y-0', 'scale-100');
+                    card.classList.add('opacity-0', 'translate-y-2', 'scale-[0.98]');
+                    setTimeout(() => {
+                        modal.classList.add('hidden');
+                        modal.setAttribute('aria-hidden', 'true');
+                    }, 180);
+                }
+
+                function openModal() {
+                    modal.classList.remove('hidden');
+                    modal.setAttribute('aria-hidden', 'false');
+                    modal.classList.add('catalina-flash-open');
+                    requestAnimationFrame(() => {
+                        backdrop.classList.add('opacity-100');
+                        card.classList.remove('opacity-0', 'translate-y-2', 'scale-[0.98]');
+                        card.classList.add('opacity-100', 'translate-y-0', 'scale-100');
+                    });
+                    setTimeout(() => { try { btnOk.focus(); } catch (e) {} }, 0);
+                }
+
+                btnClose.addEventListener('click', closeModal);
+                btnOk.addEventListener('click', closeModal);
+
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal || e.target === backdrop) closeModal();
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    if (modal.classList.contains('hidden')) return;
+                    if (e.key === 'Escape') {
+                        e.preventDefault();
+                        closeModal();
+                    }
+                });
+
+                document.addEventListener('DOMContentLoaded', openModal);
+            })();
+        </script>
+
+        <script>
+            (function () {
+                const modal = document.getElementById('catalina-flash-modal');
+                if (!modal) return;
+
+                const facturaId = modal.dataset.facturaId;
+                const estadoSri = String(modal.dataset.estadoSri || '').toUpperCase().trim();
+                if (!facturaId) return;
+
+                const estadosFinales = new Set(['AUTORIZADA', 'AUTORIZADO', 'RECHAZADA', 'NO_AUTORIZADA']);
+                if (estadosFinales.has(estadoSri) || estadoSri === 'RECIBIDA') {
+                    return;
+                }
+
+                function getCookie(name) {
+                    let cookieValue = null;
+                    if (document.cookie && document.cookie !== '') {
+                        const cookies = document.cookie.split(';');
+                        for (let i = 0; i < cookies.length; i++) {
+                            const cookie = cookies[i].trim();
+                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                                break;
+                            }
+                        }
+                    }
+                    return cookieValue;
+                }
+
+                let intentos = 0;
+                const maxIntentos = 60;
+                const intervaloMs = 10000;
+
+                const timer = setInterval(() => {
+                    if (intentos >= maxIntentos) {
+                        clearInterval(timer);
+                        return;
+                    }
+                    intentos += 1;
+
+                    fetch(`/inventario/sri/enviar/${facturaId}/`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': getCookie('csrftoken'),
+                            'Content-Type': 'application/json',
+                        },
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (!data || !data.success) {
+                            return;
+                        }
+                        const estado = ((data.resultado && data.resultado.estado) || '').toUpperCase();
+                        if (estado === 'RECIBIDA' || estado === 'AUTORIZADA' || estado === 'AUTORIZADO') {
+                            clearInterval(timer);
+                            window.location.reload();
+                        }
+                    })
+                    .catch(() => {});
+                }, intervaloMs);
+            })();
+        </script>
+
+            {% endif %}
+        {% endfor %}
+        {% endif %}
+
+        <!-- Tarjeta principal de la factura -->
+        <div class="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden mt-2">
+            <div class="p-6">
+                <!-- Acciones -->
+                <div class="flex flex-col md:flex-row justify-between items-center gap-2 mb-6 pb-4 border-b border-gray-200">
+                    <div class="flex gap-2 w-full md:w-auto">
+                        <a href="{% url 'inventario:listarFacturas' %}" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium bg-white hover:bg-gray-50" style="text-decoration: none !important; color: #1a1a1a !important;">
+                            <i class="fa fa-list mr-2"></i> Ver Todas las Facturas
+                        </a>
+                        {% if factura.estado_sri != 'AUTORIZADO' %}
+                        <a href="{% url 'inventario:editarFactura' factura.id %}" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium bg-yellow-600 hover:bg-yellow-700" style="text-decoration: none !important; color: white !important;">
+                            <i class="fa fa-edit mr-2"></i> Editar Factura
+                        </a>
+                        {% else %}
+                        <button disabled class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-gray-400 bg-gray-200 cursor-not-allowed opacity-60" title="No se puede editar una factura autorizada">
+                            <i class="fa fa-edit mr-2"></i> Editar Factura
+                        </button>
+                        {% endif %}
+                        <a href="{% url 'inventario:login_facturador' %}" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium bg-gray-900 hover:bg-gray-800" style="text-decoration: none !important; color: white !important;">
+                            <i class="fa fa-plus mr-2"></i> Nueva Factura
+                        </a>
+                    </div>
+                    <div class="flex gap-2 w-full md:w-auto justify-end">
+                        <a href="{% url 'inventario:imprimir_factura_ticket' factura.id %}" target="_blank" rel="noopener"
+                           class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
+                           style="text-decoration: none !important; color: white !important;">
+                            <i class="fa fa-print mr-2"></i> Imprimir
+                        </a>
+                        <a href="{% url 'inventario:generarFacturaPDF' factura.id %}" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700" style="text-decoration: none !important; color: white !important;" target="_blank">
+                            <i class="fa fa-file-pdf-o mr-2"></i> Descargar PDF
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Información del emisor y cliente -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h5 class="text-blue-700 font-semibold mb-1">EMISOR</h5>
+                        <div class="border-l-4 border-blue-500 pl-4 text-sm">
+                            <strong>{{ opciones.razon_social }}</strong><br>
+                            <strong>RUC:</strong> {{ opciones.identificacion }}<br>
+                            <strong>Dirección:</strong> {{ opciones.direccion_establecimiento }}<br>
+                            <strong>Teléfono:</strong> {{ opciones.telefono }}<br>
+                            <strong>Email:</strong> {{ opciones.correo }}
+                        </div>
+                    </div>
+                    <div>
+                        <h5 class="text-green-700 font-semibold mb-1">CLIENTE</h5>
+                        <div class="border-l-4 border-green-500 pl-4 text-sm">
+                            <strong>{{ factura.nombre_cliente }}</strong><br>
+                            <strong>{{ factura.cliente.tipoIdentificacion|default:"RUC" }}:</strong> {{ factura.identificacion_cliente }}<br>
+                            <strong>Dirección:</strong> {{ factura.cliente.direccion }}<br>
+                            {% if factura.cliente.telefono %}
+                            <strong>Teléfono:</strong> {{ factura.cliente.telefono }}<br>
+                            {% endif %}
+                            <strong>Email:</strong> {{ factura.cliente.correo }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Información adicional de la factura -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div class="bg-gray-50 rounded-lg p-4">
+                        <h6 class="text-gray-500 text-xs font-semibold">FECHA DE EMISIÓN</h6>
+                        <p class="text-base font-bold text-gray-800">{{ factura.fecha_emision|date:"d/m/Y" }}</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg p-4">
+                        <h6 class="text-gray-500 text-xs font-semibold">FECHA DE VENCIMIENTO</h6>
+                        <p class="text-base font-bold text-gray-800">{{ factura.fecha_vencimiento|date:"d/m/Y" }}</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg p-4">
+                        <h6 class="text-gray-500 text-xs font-semibold">CONCEPTO</h6>
+                        <p class="text-base font-bold text-gray-800">{{ factura.concepto|default:"Venta de productos" }}</p>
+                    </div>
+                </div>
+
+                <!-- Tabla de productos -->
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">#</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Código</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Descripción</th>
+                                <th class="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Cantidad</th>
+                                <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Precio Unit.</th>
+                                <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            {% for detalle in detalles %}
+                            <tr class="hover:bg-gray-50 transition-colors duration-150">
+                                <td class="px-4 py-3 text-center text-sm text-gray-900">{{ forloop.counter }}</td>
+                                <td class="px-4 py-3 text-sm text-gray-900 font-mono">
+                                    {% if detalle.producto %}
+                                        {{ detalle.producto.codigo }}
+                                    {% elif detalle.servicio %}
+                                        {{ detalle.servicio.codigo }}
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 text-sm text-gray-900">
+                                    {% if detalle.producto %}
+                                        {{ detalle.producto.descripcion }}
+                                    {% elif detalle.servicio %}
+                                        {{ detalle.servicio.descripcion }}
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 text-center text-sm text-gray-900">{{ detalle.cantidad }}</td>
+                                <td class="px-4 py-3 text-right text-sm text-gray-900">
+                                    {# ✅ Usar precio_unitario guardado en el detalle #}
+                                    {% if detalle.precio_unitario %}
+                                        ${{ detalle.precio_unitario|floatformat:2 }}
+                                    {% elif detalle.producto %}
+                                        ${{ detalle.producto.precio|floatformat:2 }}
+                                    {% elif detalle.servicio %}
+                                        ${{ detalle.servicio.precio1|floatformat:2 }}
+                                    {% else %}
+                                        $0.00
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 text-right text-sm text-gray-900 font-semibold">${{ detalle.sub_total|floatformat:2 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="px-4 py-3 text-center text-gray-400 italic">No hay productos o servicios en esta factura</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Totales -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                    <div>
+                        {% if factura.clave_acceso %}
+                        <div class="mt-3">
+                            <h6 class="text-gray-500 text-xs font-semibold">CLAVE DE ACCESO</h6>
+                            <p class="text-xs font-mono text-red-700 break-all">{{ factura.clave_acceso }}</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <div class="bg-gray-50 rounded-lg p-4 border-2 border-gray-200">
+                            <table class="w-full text-sm">
+                                <tr>
+                                    <td class="text-right pr-2 font-semibold">Subtotal:</td>
+                                    <td class="text-right">${{ factura.sub_monto|floatformat:2 }}</td>
+                                </tr>
+                                {% if factura.base_imponible > 0 %}
+                                <tr>
+                                    <td class="text-right pr-2 font-semibold">Base Imponible:</td>
+                                    <td class="text-right">${{ factura.base_imponible|floatformat:2 }}</td>
+                                </tr>
+                                {% for impuesto in factura.totales_impuestos.all %}
+                                    {% if impuesto.codigo == '2' %}
+                                    <tr>
+                                        <td class="text-right pr-2 font-semibold">IVA {{ impuesto.tarifa }}%:</td>
+                                        <td class="text-right">${{ impuesto.valor|floatformat:2 }}</td>
+                                    </tr>
+                                    {% endif %}
+                                {% empty %}
+                                    <tr>
+                                        <td class="text-right pr-2 font-semibold">IVA:</td>
+                                        <td class="text-right">${{ factura.monto_general|sub:factura.sub_monto|floatformat:2 }}</td>
+                                    </tr>
+                                {% endfor %}
+                                {% endif %}
+                                <tr class="bg-blue-100">
+                                    <td class="text-right pr-2 font-bold">TOTAL:</td>
+                                    <td class="text-right font-bold">${{ factura.monto_general|floatformat:2 }}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Información Electrónica -->
+        {% if factura.clave_acceso %}
+        <div class="mt-8">
+            <div class="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100">
+                    <h5 class="text-base font-semibold text-gray-800">Información Electrónica</h5>
+                </div>
+                <div class="px-6 py-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                        <div>
+                            <strong>Clave de Acceso:</strong><br>
+                            <span class="text-red-700 font-mono break-all">{{ factura.clave_acceso }}</span>
+                        </div>
+                        <div>
+                            <strong>Ambiente:</strong><br>
+                            <span>{% if opciones.tipo_ambiente == "2" %}PRODUCCIÓN{% else %}PRUEBAS{% endif %}</span>
+                        </div>
+                        <div>
+                            <strong>Tipo Emisión:</strong><br>
+                            <span>{% if opciones.tipo_emision == "2" %}INDISPONIBILIDAD{% else %}NORMAL{% endif %}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estado SRI -->
+        <div class="mt-6">
+            <div class="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+                    <h5 class="text-base font-semibold text-gray-800">
+                        <i class="fas fa-server text-blue-600 mr-2"></i>Estado en el SRI
+                    </h5>
+                    <div class="flex gap-2">
+                        <button type="button" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm" onclick="validarXMLSRI()">
+                            <i class="fas fa-check-double mr-2"></i>Validar XML
+                        </button>
+                        <button type="button" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm" onclick="consultarEstadoSRI()">
+                            <i class="fas fa-sync mr-2"></i>Consultar Estado
+                        </button>
+                    </div>
+                </div>
+                <div class="px-6 py-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <h6 class="font-semibold text-gray-700 mb-2">Estado Actual:</h6>
+                            <span class="inline-block px-3 py-1 rounded-full text-sm font-medium 
+                                {% if factura.estado_sri == 'AUTORIZADA' or factura.estado_sri == 'AUTORIZADO' %}bg-green-100 text-green-800
+                                {% elif factura.estado_sri == 'RECHAZADA' %}bg-red-100 text-red-800
+                                {% elif factura.estado_sri == 'ERROR' %}bg-yellow-100 text-yellow-800
+                                {% elif factura.estado_sri == 'RECIBIDA' %}bg-blue-100 text-blue-800
+                                {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                <i class="fas 
+                                    {% if factura.estado_sri == 'AUTORIZADA' or factura.estado_sri == 'AUTORIZADO' %}fa-check-circle
+                                    {% elif factura.estado_sri == 'RECHAZADA' %}fa-times-circle
+                                    {% elif factura.estado_sri == 'ERROR' %}fa-exclamation-triangle
+                                    {% elif factura.estado_sri == 'RECIBIDA' %}fa-inbox
+                                    {% else %}fa-clock{% endif %} mr-1"></i>
+                                {{ factura.get_estado_sri_display|default:"Pendiente" }}
+                            </span>
+                            
+                            {% if factura.numero_autorizacion %}
+                            <div class="mt-4">
+                                <h6 class="font-semibold text-gray-700 mb-1">Número de Autorización:</h6>
+                                <span class="text-green-700 font-mono text-sm">{{ factura.numero_autorizacion }}</span>
+                            </div>
+                            {% endif %}
+                            
+                            {% if factura.fecha_autorizacion %}
+                            <div class="mt-2">
+                                <h6 class="font-semibold text-gray-700 mb-1">Fecha de Autorización:</h6>
+                                <span class="text-gray-600">{{ factura.fecha_autorizacion|date:"d/m/Y H:i:s" }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div>
+                            {% if factura.mensaje_sri %}
+                            <div class="{% if factura.estado_sri == 'RECHAZADA' or factura.estado_sri == 'ERROR' %}bg-red-50 border-l-4 border-red-500{% else %}bg-blue-50 border-l-4 border-blue-500{% endif %} p-3 rounded">
+                                <h6 class="font-semibold {% if factura.estado_sri == 'RECHAZADA' or factura.estado_sri == 'ERROR' %}text-red-800{% else %}text-blue-800{% endif %} mb-1">
+                                    <i class="fas fa-info-circle mr-1"></i>Mensaje del SRI:
+                                </h6>
+                                <p class="text-sm {% if factura.estado_sri == 'RECHAZADA' or factura.estado_sri == 'ERROR' %}text-red-700{% else %}text-blue-700{% endif %}">{{ factura.mensaje_sri }}</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% with sri_detalle=factura.mensaje_sri_detalle|default_if_none:"" %}
+                        {% if sri_detalle and sri_detalle != "[]" %}
+                        <div class="mt-4">
+                            <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded">
+                                <h6 class="font-semibold text-yellow-800 mb-2">
+                                    <i class="fas fa-list-ul mr-1"></i>Detalle de Errores del SRI:
+                                </h6>
+                                <pre class="text-sm text-yellow-700 whitespace-pre-wrap font-mono">{{ sri_detalle }}</pre>
+                            </div>
+                        </div>
+                        {% elif factura.estado_sri == 'AUTORIZADA' or factura.estado_sri == 'AUTORIZADO' %}
+                        <div class="mt-4">
+                            <div class="bg-green-50 border-l-4 border-green-500 p-4 rounded">
+                                <h6 class="font-semibold text-green-800 mb-1">
+                                    <i class="fas fa-check-circle mr-1"></i>Observaciones del SRI
+                                </h6>
+                                <p class="text-sm text-green-700">Todo correcto: el SRI no reportó observaciones para esta factura.</p>
+                            </div>
+                        </div>
+                        {% elif factura.estado_sri == 'RECIBIDA' %}
+                        <div class="mt-4">
+                            <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
+                                <h6 class="font-semibold text-blue-800 mb-1">
+                                    <i class="fas fa-inbox mr-1"></i>Observaciones del SRI
+                                </h6>
+                                <p class="text-sm text-blue-700">Recibida sin novedades por ahora. Cuando el SRI la autorice, se actualizará automáticamente.</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                    {% endwith %}
+                    
+                    <!-- Código de errores comunes -->
+                    {% if factura.estado_sri == 'RECHAZADA' or factura.estado_sri == 'ERROR' %}
+                    <div class="mt-4">
+                        <div class="bg-gray-50 border border-gray-200 rounded p-4">
+                            <h6 class="font-semibold text-gray-800 mb-3">
+                                <i class="fas fa-book text-gray-600 mr-1"></i>Códigos de Error Comunes del SRI:
+                            </h6>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                                <div>
+                                    <ul class="space-y-1">
+                                        <li><strong>43:</strong> Clave de acceso en uso</li>
+                                        <li><strong>44:</strong> XML malformado</li>
+                                        <li><strong>45:</strong> Esquema XSD inválido</li>
+                                        <li><strong>46:</strong> Certificado no válido</li>
+                                        <li><strong>47:</strong> Certificado vencido</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <ul class="space-y-1">
+                                        <li><strong>48:</strong> Certificado revocado</li>
+                                        <li><strong>49:</strong> Ambiente incorrecto</li>
+                                        <li><strong>50:</strong> RUC no autorizado</li>
+                                        <li><strong>51:</strong> Error en datos específicos</li>
+                                        <li><strong>69:</strong> Secuencia utilizada anteriormente</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Resultado de la consulta dinámica -->
+                    <div id="resultado-consulta" class="mt-4" style="display: none;">
+                        <div class="p-4 rounded border-l-4" id="mensaje-resultado">
+                            <!-- Contenido dinámico -->
+                        </div>
+                    </div>
+                    
+                    <!-- Resultado de la validación XML -->
+                    <div id="resultado-validacion" class="mt-4" style="display: none;">
+                        <div class="p-4 rounded border-l-4" id="mensaje-validacion">
+                            <!-- Contenido dinámico -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- JavaScript para consulta dinámica -->
+<script>
+const SRI_CONSULTA_URL = '{% url "inventario:consultar_estado_sri" factura.id %}';
+const SRI_ESTADO_ACTUAL = '{{ factura.estado_sri|default:"" }}'.trim().toUpperCase();
+const SRI_TIENE_CLAVE = '{{ factura.clave_acceso|default:"" }}'.trim().length > 0;
+
+function consultarEstadoSRI(opciones = {}) {
+    const fromAuto = opciones.fromAuto === true;
+    const intento = Number.isFinite(opciones.intento) ? opciones.intento : null;
+    const maxIntentos = Number.isFinite(opciones.maxIntentos) ? opciones.maxIntentos : null;
+
+    const btn = document.querySelector('button[onclick="consultarEstadoSRI()"]');
+    const resultado = document.getElementById('resultado-consulta');
+    const mensaje = document.getElementById('mensaje-resultado');
+
+    // Mostrar loading (solo en consulta manual)
+    if (!fromAuto && btn) {
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Consultando...';
+        btn.disabled = true;
+    }
+
+    // Hacer petición AJAX
+    fetch(SRI_CONSULTA_URL)
+    .then(response => response.json())
+    .then(data => {
+        resultado.style.display = 'block';
+        
+        if (data.success) {
+            const estado = String(data.estado || '').trim().toUpperCase();
+            const esAutorizada = (estado === 'AUTORIZADA' || estado === 'AUTORIZADO');
+            const esPendiente = (estado === 'PENDIENTE' || estado === 'RECIBIDA');
+
+            const colorBorder = esAutorizada ? 'border-green-500' : (esPendiente ? 'border-blue-500' : 'border-green-500');
+            const colorBg = esAutorizada ? 'bg-green-50' : (esPendiente ? 'bg-blue-50' : 'bg-green-50');
+            const colorText = esAutorizada ? 'text-green-800' : (esPendiente ? 'text-blue-800' : 'text-green-800');
+            const colorText2 = esAutorizada ? 'text-green-700' : (esPendiente ? 'text-blue-700' : 'text-green-700');
+            const icon = esAutorizada ? 'fa-check-circle' : (esPendiente ? 'fa-clock' : 'fa-check-circle');
+            const titulo = esAutorizada ? 'Autorizada' : (esPendiente ? 'Pendiente' : 'Consulta Exitosa');
+
+            const autoInfo = (fromAuto && intento && maxIntentos)
+                ? `<p class="text-xs text-gray-600 mt-1">Auto-consulta: intento ${intento}/${maxIntentos}</p>`
+                : '';
+
+            mensaje.className = `p-4 rounded border-l-4 ${colorBorder} ${colorBg}`;
+            mensaje.innerHTML = `
+                <h6 class="font-semibold ${colorText} mb-2">
+                    <i class="fas ${icon} mr-1"></i>${titulo}
+                </h6>
+                <p class="text-sm ${colorText2}"><strong>Estado:</strong> ${data.estado}</p>
+                <p class="text-sm ${colorText2}"><strong>Mensaje:</strong> ${data.mensaje}</p>
+                ${data.detalle ? `<p class="text-sm ${colorText2}"><strong>Detalle:</strong> ${data.detalle}</p>` : ''}
+                ${data.numero_autorizacion ? `<p class="text-sm ${colorText2}"><strong>Autorización:</strong> ${data.numero_autorizacion}</p>` : ''}
+                ${data.fecha_autorizacion ? `<p class="text-sm ${colorText2}"><strong>Fecha:</strong> ${data.fecha_autorizacion}</p>` : ''}
+                ${autoInfo}
+            `;
+            
+            // Recargar página si cambió el estado o si ya autorizó
+            if (data.estado_cambio || esAutorizada) {
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+            }
+        } else {
+            mensaje.className = 'p-4 rounded border-l-4 border-red-500 bg-red-50';
+            mensaje.innerHTML = `
+                <h6 class="font-semibold text-red-800 mb-2">
+                    <i class="fas fa-times-circle mr-1"></i>Error en Consulta
+                </h6>
+                <p class="text-sm text-red-700">${data.message}</p>
+            `;
+        }
+    })
+    .catch(error => {
+        resultado.style.display = 'block';
+        mensaje.className = 'p-4 rounded border-l-4 border-red-500 bg-red-50';
+        mensaje.innerHTML = `
+            <h6 class="font-semibold text-red-800 mb-2">
+                <i class="fas fa-times-circle mr-1"></i>Error de Conexión
+            </h6>
+            <p class="text-sm text-red-700">No se pudo consultar el estado: ${error.message}</p>
+        `;
+    })
+    .finally(() => {
+        // Restaurar botón
+        if (!fromAuto && btn) {
+            btn.innerHTML = '<i class="fas fa-sync mr-2"></i>Consultar Estado';
+            btn.disabled = false;
+        }
+    });
+}
+
+function iniciarAutoConsultaSRI() {
+    // Solo auto-consultar si tiene clave y está pendiente/recibida
+    if (!SRI_TIENE_CLAVE) return;
+    if (!(SRI_ESTADO_ACTUAL === 'PENDIENTE' || SRI_ESTADO_ACTUAL === 'RECIBIDA')) return;
+
+    const resultado = document.getElementById('resultado-consulta');
+    const mensaje = document.getElementById('mensaje-resultado');
+
+    const maxIntentos = 8;       // ~80 segundos
+    const intervaloMs = 10000;   // 10s
+    let intento = 0;
+    let timer = null;
+
+    // Aviso inicial
+    if (resultado && mensaje) {
+        resultado.style.display = 'block';
+        mensaje.className = 'p-4 rounded border-l-4 border-blue-500 bg-blue-50';
+        mensaje.innerHTML = `
+            <h6 class="font-semibold text-blue-800 mb-2">
+                <i class="fas fa-clock mr-1"></i>Pendiente de autorización
+            </h6>
+            <p class="text-sm text-blue-700">El SRI puede tardar unos minutos. Se consultará automáticamente por un corto tiempo.</p>
+        `;
+    }
+
+    const tick = () => {
+        intento += 1;
+        consultarEstadoSRI({ fromAuto: true, intento, maxIntentos });
+
+        if (intento >= maxIntentos && timer) {
+            clearInterval(timer);
+            timer = null;
+            if (resultado && mensaje) {
+                mensaje.className = 'p-4 rounded border-l-4 border-blue-500 bg-blue-50';
+                mensaje.innerHTML = `
+                    <h6 class="font-semibold text-blue-800 mb-2">
+                        <i class="fas fa-info-circle mr-1"></i>Sigue pendiente
+                    </h6>
+                    <p class="text-sm text-blue-700">Aún no autoriza. Puedes presionar “Consultar Estado” en unos minutos.</p>
+                `;
+            }
+        }
+    };
+
+    // Primera consulta rápida y luego intervalos
+    setTimeout(tick, 700);
+    timer = setInterval(tick, intervaloMs);
+}
+
+function validarXMLSRI() {
+    const btn = document.querySelector('button[onclick="validarXMLSRI()"]');
+    const resultado = document.getElementById('resultado-validacion');
+    const mensaje = document.getElementById('mensaje-validacion');
+    
+    // Mostrar loading
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Validando...';
+    btn.disabled = true;
+    
+    // Hacer petición AJAX
+    fetch('{% url "inventario:validar_xml_factura" factura.id %}', {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        resultado.style.display = 'block';
+        
+        if (data.success) {
+            mensaje.className = 'p-4 rounded border-l-4 border-green-500 bg-green-50';
+            mensaje.innerHTML = `
+                <h6 class="font-semibold text-green-800 mb-2">
+                    <i class="fas fa-check-circle mr-1"></i>Validación Exitosa
+                </h6>
+                <p class="text-sm text-green-700"><strong>Estado:</strong> ${data.estado}</p>
+                <p class="text-sm text-green-700"><strong>Mensaje:</strong> ${data.mensaje}</p>
+                ${data.detalle ? `<div class="text-sm text-green-700 mt-2"><strong>Detalle:</strong><pre class="mt-1 p-2 bg-gray-100 rounded text-xs">${data.detalle}</pre></div>` : ''}
+            `;
+        } else {
+            mensaje.className = 'p-4 rounded border-l-4 border-red-500 bg-red-50';
+            mensaje.innerHTML = `
+                <h6 class="font-semibold text-red-800 mb-2">
+                    <i class="fas fa-times-circle mr-1"></i>Error de Validación
+                </h6>
+                <p class="text-sm text-red-700"><strong>Error:</strong> ${data.message}</p>
+                ${data.errores ? `<div class="text-sm text-red-700 mt-2"><strong>Errores encontrados:</strong><pre class="mt-1 p-2 bg-gray-100 rounded text-xs">${data.errores}</pre></div>` : ''}
+            `;
+        }
+    })
+    .catch(error => {
+        resultado.style.display = 'block';
+        mensaje.className = 'p-4 rounded border-l-4 border-red-500 bg-red-50';
+        mensaje.innerHTML = `
+            <h6 class="font-semibold text-red-800 mb-2">
+                <i class="fas fa-times-circle mr-1"></i>Error de Conexión
+            </h6>
+            <p class="text-sm text-red-700">No se pudo validar el XML: ${error.message}</p>
+        `;
+    })
+    .finally(() => {
+        // Restaurar botón
+        btn.innerHTML = '<i class="fas fa-check mr-2"></i>Validar XML';
+        btn.disabled = false;
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    iniciarAutoConsultaSRI();
+});
+</script>
+{% endblock %}

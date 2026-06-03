@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Proforma {{ proforma.numero }}</title>
+  <style>
+    /* Reset básico */
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 10px; }
+    .wrap { padding: 10px 12px; }
+    .muted { color: #666; }
+    .right { text-align: right; }
+    .small { font-size: 9px; }
+    .mb-1 { margin-bottom: 4px; } .mb-2 { margin-bottom: 8px; } .mb-3 { margin-bottom: 12px; }
+    .mt-1 { margin-top: 4px; } .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 12px; }
+
+    /* Página */
+    @page { size: A4; margin: 10mm; }
+    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+    /* Encabezado */
+    .hdr { width: 100%; padding-bottom: 8px; }
+    .logo { width: 95px; height: 95px; }
+    .hcol-title { text-align: right; }
+    .hdoc-title { font-weight: bold; font-size: 14px; }
+    .hdoc-num { font-size: 11px; }
+
+    /* Bloques */
+    .box { border: 1px solid #e5e7eb; padding: 8px; border-radius: 6px; }
+    .box h3 { margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; }
+    .twocol { width: 100%; }
+    .twocol td { vertical-align: top; padding: 0; }
+    .divider { height: 6px; }
+
+    /* Tabla de ítems */
+    table { width: 100%; border-collapse: collapse; }
+    thead th { font-size: 10px; text-transform: uppercase; color: #111; background: #f3f4f6; padding: 6px 6px; }
+    tbody td { padding: 5px 6px; border-bottom: 1px solid #eee; }
+    .mono { font-family: "DejaVu Sans Mono", monospace; }
+
+    /* Totales */
+    .totals { width: 100%; }
+    .totals td { vertical-align: top; }
+    .sum { border: 1px solid #e5e7eb; background: #fafafa; padding: 8px; border-radius: 6px; }
+    .grand { font-weight: bold; font-size: 11px; }
+
+    /* Firmas */
+    .sign { margin-top: 16px; }
+    .sign td { padding-top: 18px; }
+    .sign .line { border-top: 1px solid #cbd5e1; height: 2px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- ENCABEZADO EMPRESA/DOCUMENTO -->
+    <table class="hdr" cellspacing="0" cellpadding="0">
+      <tr>
+        <td style="width: 60%; vertical-align: top;">
+          <table width="100%" cellspacing="0" cellpadding="0">
+            <tr>
+              <td style="width: 110px; vertical-align: top;">
+                {% if logo_url %}<img class="logo" src="{{ logo_url }}" alt="Logo" />{% endif %}
+              </td>
+              <td>
+                <div style="font-size: 12px; font-weight: bold;">{% if empresa.nombre_comercial %}{{ empresa.nombre_comercial }}{% else %}{{ empresa.razon_social }}{% endif %}</div>
+                <div class="small">{{ empresa.ruc }}</div>
+                <div class="small">{{ empresa.direccion }}</div>
+                <div class="small">{% if empresa.telefono %}{{ empresa.telefono }}{% endif %}{% if empresa.correo %}{% if empresa.telefono %} • {% endif %}{{ empresa.correo }}{% endif %}</div>
+              </td>
+            </tr>
+          </table>
+        </td>
+        <td class="hcol-title" style="width: 40%; vertical-align: top;">
+          <div class="hdoc-title">PROFORMA</div>
+          <div class="hdoc-num">{{ proforma.numero }}</div>
+          <div class="small">Fecha: {{ proforma.fecha_emision|date:"d/m/Y" }}</div>
+          <div class="small">Vencimiento: {{ proforma.fecha_vencimiento|date:"d/m/Y" }}</div>
+        </td>
+      </tr>
+    </table>
+
+    <div class="divider"></div>
+
+    <!-- BLOQUES: CLIENTE y DATOS DEL DOCUMENTO -->
+    <table class="twocol" cellspacing="6" cellpadding="0">
+      <tr>
+        <td style="width: 60%;">
+          <div class="box">
+            <h3>Cliente</h3>
+            <div><b>{{ proforma.cliente.razon_social }}</b>{% if proforma.cliente.nombre_comercial %} ({{ proforma.cliente.nombre_comercial }}){% endif %}</div>
+            <div class="small">Identificación: {{ proforma.cliente.identificacion }} • {{ proforma.cliente.tipoIdentificacion }}</div>
+            <div class="small">Dirección: {{ proforma.cliente.direccion }}</div>
+            <div class="small">Tel.: {{ proforma.cliente.telefono }}{% if proforma.cliente.correo %} • {{ proforma.cliente.correo }}{% endif %}</div>
+          </div>
+        </td>
+        <td style="width: 40%;">
+          <div class="box">
+            <h3>Documento</h3>
+            <table width="100%" cellspacing="0" cellpadding="0">
+              <tr><td>Emisión:</td><td class="right">{{ proforma.fecha_emision|date:"d/m/Y" }}</td></tr>
+              <tr><td>Vencimiento:</td><td class="right">{{ proforma.fecha_vencimiento|date:"d/m/Y" }}</td></tr>
+              <tr><td>Validez:</td><td class="right">{% if validez_dias %}{{ validez_dias }} día(s){% else %}-{% endif %}</td></tr>
+              <tr><td>Atendido por:</td><td class="right">{{ vendedor_nombre|default:generado_por }}</td></tr>
+            </table>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- DETALLES -->
+    <div class="mt-2"></div>
+    <table cellspacing="0" cellpadding="0">
+      <thead>
+        <tr>
+          <th style="width: 8%" class="right">Cód.</th>
+          <th style="width: 40%; text-align: left;">Concepto</th>
+          <th style="width: 8%" class="right">Cant.</th>
+          <th style="width: 12%" class="right">Precio</th>
+          <th style="width: 12%" class="right">Subtotal</th>
+          <th style="width: 8%" class="right">Imp.</th>
+          <th style="width: 12%" class="right">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in detalles_pdf_display %}
+          <tr>
+            <td class="right mono">{{ d.codigo }}</td>
+            <td>{{ d.descripcion }}</td>
+            <td class="right mono">{{ d.cantidad }}</td>
+            <td class="right mono">${{ d.precio_unitario|floatformat:2 }}</td>
+            <td class="right mono">${{ d.base|floatformat:2 }}</td>
+            <td class="right mono">{% if d.porcentaje_iva %}{{ d.porcentaje_iva|floatformat:0 }}%{% else %}0%{% endif %}</td>
+            <td class="right mono">${{ d.total_linea|floatformat:2 }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="right muted">Sin detalles</td></tr>
+        {% endfor %}
+        {% if detalles_omitidos > 0 %}
+          <tr><td colspan="7" class="small muted">… {{ detalles_omitidos }} ítem(s) no mostrados para ajustar a una sola página</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+
+    <!-- TOTALES / CONDICIONES -->
+    <div class="mt-2"></div>
+    <table class="totals" cellspacing="6" cellpadding="0">
+      <tr>
+        <td style="width: 60%;">
+          <div class="box">
+            <h3>Condiciones</h3>
+            {% if condiciones_text %}
+              <div class="small" style="line-height: 1.3;">{{ condiciones_text|linebreaksbr }}</div>
+            {% endif %}
+            <div class="small mt-1">Método de pago: <b>{{ forma_pago_text }}</b></div>
+            {% if nota_text %}<div class="small mt-1">{{ nota_text }}</div>{% endif %}
+            <div class="small mt-2 muted">Esta proforma no es un comprobante fiscal.</div>
+            {% if cuenta_bancaria_text %}
+              <div class="small mt-2">Cuenta Bancaria: {{ cuenta_bancaria_text }}</div>
+            {% endif %}
+          </div>
+        </td>
+        <td style="width: 40%;">
+          <div class="sum">
+            <div class="sum-row"><table width="100%"><tr><td>Subtotal</td><td class="right mono">${{ proforma.subtotal|floatformat:2 }}</td></tr></table></div>
+            <div class="sum-row"><table width="100%"><tr><td>Descuento</td><td class="right mono">${{ proforma.total_descuento|floatformat:2 }}</td></tr></table></div>
+            {% for pct, vals in iva_items %}
+              {% if pct != '0' %}
+              <div class="sum-row"><table width="100%"><tr><td>Impuesto {{ pct }}%</td><td class="right mono">${{ vals.iva|floatformat:2 }}</td></tr></table></div>
+              {% endif %}
+            {% endfor %}
+            <div class="sum-row grand"><table width="100%"><tr><td>Total</td><td class="right mono">${{ proforma.total|floatformat:2 }}</td></tr></table></div>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- FIRMAS -->
+    <table class="sign" width="100%" cellspacing="12" cellpadding="0">
+      <tr>
+        <td style="width: 50%; text-align: center;">
+          <div class="line"></div>
+          <div class="small">Aceptado por</div>
+        </td>
+        <td style="width: 50%; text-align: center;">
+          <div class="line"></div>
+          <div class="small">Firma / Sello</div>
+        </td>
+      </tr>
+    </table>
+
+  <div class="small muted">Generado por: {{ vendedor_nombre|default:generado_por }} • {{ generado_el|date:"d/m/Y H:i" }}</div>
+  </div>
+
+</body>
+</html>

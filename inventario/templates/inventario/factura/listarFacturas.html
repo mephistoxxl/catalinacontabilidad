@@ -1,0 +1,1432 @@
+{% extends "inventario/comun/base.html" %}
+{% load math_filters %}
+
+{% block content %}
+
+<style>
+    /* Compact helpers */
+    .form-header-icon { font-size: 16px !important; }
+    .action-icon { font-size: 14px !important; width: 16px !important; height: 16px !important; line-height: 16px !important; display: inline-block !important; text-align: center !important; }
+    /* Limitar el estilo del panel de Facturas para no afectar el header */
+    .factura-dropdown-wrapper .dropdown-panel { position: fixed; width: 11rem; background: #fff; border: 1px solid rgba(0,0,0,0.08); border-radius: 0.5rem; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05); z-index: 9999; }
+</style>
+
+<div class="bg-gray-50 p-3" style="padding-top: 8px; padding-bottom: 12px;">
+        <div class="max-w-5xl mx-auto">
+
+        <!-- Messages Section -->
+        {% if messages %}
+            <div class="mb-3">
+                {% for message in messages %}
+                    <div class="bg-white rounded-lg shadow-md p-3 border-l-4 {% if message.tags == 'success' %}border-green-500 bg-green-50{% elif message.tags == 'error' %}border-red-500 bg-red-50{% elif message.tags == 'warning' %}border-yellow-500 bg-yellow-50{% else %}border-blue-500 bg-blue-50{% endif %}">
+                        <div class="flex items-center">
+                            <div class="flex-shrink-0">
+                                {% if message.tags == 'success' %}
+                                    <i class="fa fa-check-circle text-green-500 text-sm"></i>
+                                {% elif message.tags == 'error' %}
+                                    <i class="fa fa-exclamation-circle text-red-500 text-sm"></i>
+                                {% elif message.tags == 'warning' %}
+                                    <i class="fa fa-exclamation-triangle text-yellow-500 text-sm"></i>
+                                {% else %}
+                                    <i class="fa fa-info-circle text-blue-500 text-sm"></i>
+                                {% endif %}
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-xs font-medium {% if message.tags == 'success' %}text-green-800{% elif message.tags == 'error' %}text-red-800{% elif message.tags == 'warning' %}text-yellow-800{% else %}text-blue-800{% endif %}">
+                                    {{ message }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+                
+        <!-- Main Content -->
+    <div class="bg-white rounded-lg shadow-lg border border-gray-200 relative" style="overflow: visible;">
+            <div class="p-3">
+                <div class="relative" style="overflow: visible;">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 space-y-2 sm:space-y-0 gap-3">
+                        <!-- Título -->
+                        <div class="flex items-center gap-2">
+                            <i class="fa fa-list-alt text-green-600"></i>
+                            <h3 class="text-sm font-semibold text-gray-800">Listar Facturas</h3>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap flex-1 sm:flex-initial justify-end">
+                            <!-- Filtros de fecha -->
+                            <div class="flex items-center gap-1">
+                                <label class="text-xs text-gray-600">Desde:</label>
+                                <input 
+                                    type="date" 
+                                    id="fecha-desde" 
+                                    class="px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    onchange="filtrarPorFechas()"
+                                />
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <label class="text-xs text-gray-600">Hasta:</label>
+                                <input 
+                                    type="date" 
+                                    id="fecha-hasta" 
+                                    class="px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    onchange="filtrarPorFechas()"
+                                />
+                            </div>
+                            <button 
+                                onclick="limpiarFiltrosFecha()" 
+                                class="px-2 py-1.5 text-xs bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg transition-colors"
+                                title="Limpiar filtros de fecha"
+                            >
+                                <i class="fa fa-times"></i>
+                            </button>
+                            <!-- Botón de Filtros con Dropdown -->
+                            <div class="relative">
+                                <button 
+                                    onclick="toggleFiltrosDropdown()"
+                                    class="px-2 py-1.5 text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors border border-gray-300 flex items-center gap-1"
+                                    title="Filtros avanzados"
+                                    id="btnFiltros"
+                                >
+                                    <i class="fa fa-filter text-green-600"></i>
+                                    <span id="filtrosActivos" class="hidden bg-green-500 text-white text-[10px] rounded-full px-1">0</span>
+                                </button>
+                                <!-- Dropdown de filtros -->
+                                <div id="filtrosDropdown" class="hidden absolute right-0 mt-1 w-56 bg-white rounded-lg shadow-lg border border-gray-200 z-50 p-3">
+                                    <div class="text-xs font-semibold text-gray-700 mb-2 flex items-center gap-1">
+                                        <i class="fa fa-filter text-green-600"></i> Filtros
+                                    </div>
+                                    <!-- Filtro por Ambiente -->
+                                    <div class="mb-3">
+                                        <label class="text-xs text-gray-600 block mb-1">Ambiente:</label>
+                                        <select 
+                                            id="filtro-ambiente" 
+                                            class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                                            onchange="aplicarFiltros()"
+                                        >
+                                            <option value="produccion" selected>Producción</option>
+                                            <option value="pruebas">Pruebas</option>
+                                        </select>
+                                    </div>
+                                    <!-- Filtro por Almacén -->
+                                    <div class="mb-3">
+                                        <label class="text-xs text-gray-600 block mb-1">Almacén:</label>
+                                        <select 
+                                            id="filtro-almacen" 
+                                            class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                                            onchange="aplicarFiltros()"
+                                        >
+                                            <option value="">Todos los almacenes</option>
+                                            {% for almacen in almacenes %}
+                                            <option value="{{ almacen.id }}">{{ almacen.descripcion }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <!-- Filtro por Estado -->
+                                    <div class="mb-3">
+                                        <label class="text-xs text-gray-600 block mb-1">Estado SRI:</label>
+                                        <select 
+                                            id="filtro-estado" 
+                                            class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                                            onchange="aplicarFiltros()"
+                                        >
+                                            <option value="">Todos los estados</option>
+                                            <option value="autorizada">✅ Autorizadas</option>
+                                            <option value="pendiente">⏳ Pendientes</option>
+                                            <option value="local">📦 Locales</option>
+                                            <option value="rechazada">❌ Rechazadas</option>
+                                        </select>
+                                    </div>
+                                    <!-- Filtro por Estado de Factura -->
+                                    <div class="mb-3">
+                                        <label class="text-xs text-gray-600 block mb-1">Estado Factura:</label>
+                                        <select 
+                                            id="filtro-anulada" 
+                                            class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                                            onchange="aplicarFiltros()"
+                                        >
+                                            <option value="activas" selected>Activas</option>
+                                            <option value="anuladas">Anuladas</option>
+                                        </select>
+                                    </div>
+                                    <!-- Botón limpiar filtros -->
+                                    <button 
+                                        onclick="limpiarFiltrosAvanzados()"
+                                        class="w-full px-2 py-1.5 text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
+                                    >
+                                        <i class="fa fa-times mr-1"></i>Limpiar filtros
+                                    </button>
+                                </div>
+                            </div>
+                            <!-- Buscador de texto -->
+                            <div class="relative">
+                                <input 
+                                    type="text" 
+                                    id="buscar-factura" 
+                                    placeholder="Buscar por N° factura, cliente, fecha..." 
+                                    class="w-full sm:w-64 px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 pl-8"
+                                    onkeyup="buscarFactura()"
+                                />
+                                <i class="fa fa-search absolute left-2.5 top-2 text-gray-400 text-xs"></i>
+                            </div>
+                            <span class="text-xs text-gray-600 whitespace-nowrap">Total: <span id="total-visible">{{ tabla|length }}</span> facturas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 tabla-compacta">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">N° Factura</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID del cliente</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado SRI</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sub-Total</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IVA</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Opciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-facturas" class="bg-white divide-y divide-gray-200">
+                            {% for fila in tabla %}
+                            <tr class="factura-row hover:bg-gray-50 transition-colors duration-150" 
+                                style="display: none"
+                                data-factura-id="{{ fila.id }}"
+                                data-estado-sri="{{ fila.estado_sri|default:'' }}"
+                                data-clave-acceso="{{ fila.clave_acceso|default:'' }}"
+                                data-fecha-emision="{{ fila.fecha_emision|date:'Y-m-d' }}"
+                                data-almacen-id="{{ fila.almacen.id|default:'' }}"
+                                data-ambiente="{% with amb=fila.clave_acceso|default:''|slice:'23:24' %}{% if amb == '1' %}pruebas{% else %}produccion{% endif %}{% endwith %}"
+                                data-anulada="{% if fila.estado_sri == 'ANULADA' or fila.estado == 'ANULADA' %}anuladas{% else %}activas{% endif %}"
+                                data-estado="{% if fila.numero_autorizacion and fila.fecha_autorizacion %}autorizada{% elif fila.estado_sri == 'AUTORIZADA' or fila.estado_sri == 'AUTORIZADO' %}autorizada{% elif fila.estado_sri == 'RECHAZADA' or fila.estado_sri == 'NO_AUTORIZADA' or fila.estado_sri == 'NO AUTORIZADO' %}rechazada{% elif fila.estado_sri == 'PENDIENTE' or fila.estado_sri == 'RECIBIDA' %}pendiente{% else %}local{% endif %}"
+                            >
+                                <td class="px-3 py-2 whitespace-nowrap text-xs text-gray-900">
+                                    {% if fila.establecimiento and fila.punto_emision and fila.secuencia %}
+                                        {{ fila.establecimiento }}-{{ fila.punto_emision }}-{{ fila.secuencia }}
+                                    {% else %}
+                                        {{ fila.id }}
+                                    {% endif %}
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap text-xs font-medium text-gray-900">{{ fila.cliente.identificacion }}</td>
+                                <td class="px-3 py-2 whitespace-nowrap text-xs text-gray-900">{{ fila.fecha_emision|date:"d/m/Y" }}</td>
+                                <td class="px-3 py-2 whitespace-nowrap text-xs js-estado-sri-cell">
+                                    {# Mostrar Anulada primero, luego Autorizada, Rechazada/No Autorizada, Recibida o Pendiente #}
+                                    {% if fila.estado_sri == 'ANULADA' or fila.estado == 'ANULADA' %}
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                            <i class="fa fa-ban mr-1 text-xs"></i>🚫 Anulada
+                                        </span>
+                                        <div class="text-xs text-gray-500 mt-0.5">Documento anulado</div>
+                                    {% elif fila.numero_autorizacion and fila.fecha_autorizacion %}
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                            <i class="fa fa-check-circle mr-1 text-xs"></i>✅ Autorizada
+                                        </span>
+                                        <div class="text-xs text-gray-500 mt-0.5">{{ fila.numero_autorizacion|truncatechars:15 }}...</div>
+                                    {% elif fila.estado_sri == 'AUTORIZADA' or fila.estado_sri == 'AUTORIZADO' %}
+                                        {# ✅ ESTADO AUTORIZADA - Verificar si tiene número de autorización #}
+                                        {% if fila.numero_autorizacion %}
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                                <i class="fa fa-check-circle mr-1 text-xs"></i>✅ Autorizada
+                                            </span>
+                                            <div class="text-xs text-gray-500 mt-0.5">{{ fila.numero_autorizacion|truncatechars:15 }}...</div>
+                                        {% else %}
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                                                <i class="fa fa-exclamation-circle mr-1 text-xs"></i>⚠️ Inconsistente
+                                            </span>
+                                            <div class="text-xs text-red-500 mt-0.5">Sin autorización válida</div>
+                                        {% endif %}
+                                    {% elif fila.estado_sri == 'RECHAZADA' or fila.estado_sri == 'NO_AUTORIZADA' or fila.estado_sri == 'NO AUTORIZADO' %}
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                            <i class="fa fa-times-circle mr-1 text-xs"></i>❌ No Autorizada
+                                        </span>
+                                        <div class="text-xs text-gray-500 mt-0.5">{{ fila.clave_acceso|truncatechars:15 }}...</div>
+                                    {% elif fila.estado_sri == 'RECIBIDA' %}
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                            <i class="fa fa-clock mr-1 text-xs"></i>📨 Recibida
+                                        </span>
+                                        <div class="text-xs text-gray-500 mt-0.5">{{ fila.clave_acceso|truncatechars:15 }}...</div>
+                                    {% elif fila.estado_sri == 'PENDIENTE' %}
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                            <i class="fa fa-hourglass-half mr-1 text-xs"></i>⏳ Pendiente
+                                        </span>
+                                        <div class="text-xs text-gray-500 mt-0.5">{{ fila.clave_acceso|truncatechars:15 }}...</div>
+                                    {% elif fila.estado_sri == 'ERROR' %}
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                            <i class="fa fa-exclamation-triangle mr-1 text-xs"></i>⚠️ Error SRI
+                                        </span>
+                                        <div class="text-xs text-gray-500 mt-0.5">{{ fila.clave_acceso|truncatechars:15 }}...</div>
+                                    {% elif fila.estado_sri and fila.estado_sri != '' %}
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                            <i class="fa fa-info-circle mr-1 text-xs"></i>{{ fila.estado_sri|upper }}
+                                        </span>
+                                        <div class="text-xs text-gray-500 mt-0.5">{{ fila.clave_acceso|truncatechars:15 }}...</div>
+                                    {% elif fila.clave_acceso %}
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                            <i class="fa fa-clock mr-1 text-xs"></i>📝 Local
+                                        </span>
+                                        <div class="text-xs text-gray-500 mt-0.5">{{ fila.clave_acceso|truncatechars:15 }}...</div>
+                                    {% else %}
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                            <i class="fa fa-times-circle mr-1 text-xs"></i>❌ Sin Generar
+                                        </span>
+                                        <div class="text-xs text-gray-500 mt-0.5">Pendiente generación</div>
+                                    {% endif %}
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap text-xs text-gray-900 font-semibold">${{ fila.sub_monto|floatformat:2 }}</td>
+                                <td class="px-3 py-2 whitespace-nowrap text-xs text-gray-900 font-semibold">${{ fila.monto_general|floatformat:2 }}</td>
+                                <td class="px-3 py-2 whitespace-nowrap text-xs text-gray-900">
+                                    {% for impuesto in fila.totales_impuestos.all %}
+                                        {% if impuesto.codigo == '2' %}
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{{ impuesto.tarifa }}% (${{ impuesto.valor|floatformat:2 }})</span>
+                                        {% endif %}
+                                    {% empty %}
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">${{ fila.monto_general|sub:fila.sub_monto|floatformat:2 }}</span>
+                                    {% endfor %}
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap text-xs font-medium">
+                                    <div class="relative inline-block text-left factura-dropdown-wrapper">
+                                        <button type="button" class="inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-2 py-1 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-indigo-500" onclick="facturasToggleDropdown(this,'{{ forloop.counter }}')">
+                                            Acciones
+                                            <i class="fa fa-chevron-down ml-1 -mr-0.5 h-3 w-3"></i>
+                                        </button>
+                                        <div class="dropdown-panel hidden" id="facturas-dropdown-panel-{{ forloop.counter }}">
+                                            <div class="py-1">
+                                                <a href="/inventario/verFactura/{{ fila.id }}" class="flex items-center px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-100 hover:text-gray-900 no-underline" style="text-decoration:none;">
+                                                    <i class="fa fa-eye mr-2 text-blue-500 action-icon"></i>
+                                                    <span>Editar/Ver</span>
+                                                </a>
+                                                {% if fila.estado_sri == 'RECIBIDA' %}
+                                                    <div class="flex items-center px-3 py-1.5 text-xs text-blue-600 bg-blue-50 cursor-not-allowed">
+                                                        <i class="fa fa-paper-plane mr-2 text-blue-500 action-icon"></i>
+                                                        <span>Enviado</span>
+                                                    </div>
+                                                {% elif not fila.numero_autorizacion or not fila.fecha_autorizacion %}
+                                                    <button onclick="enviarDocumento({{ fila.id }})" class="flex items-center w-full text-left px-3 py-1.5 text-xs text-green-700 hover:bg-green-50 hover:text-green-900 border-none bg-transparent">
+                                                        <i class="fa fa-certificate mr-2 text-green-500 action-icon"></i>
+                                                        <span>Enviar SRI</span>
+                                                    </button>
+                                                {% else %}
+                                                    <div class="flex items-center px-3 py-1.5 text-xs text-green-600 bg-green-50 cursor-not-allowed">
+                                                        <i class="fa fa-check-circle mr-2 text-green-500 action-icon"></i>
+                                                        <span>Autorizada</span>
+                                                    </div>
+                                                {% endif %}
+                                                <button onclick="consultarEstado({{ fila.id }})" class="flex items-center w-full text-left px-3 py-1.5 text-xs text-blue-700 hover:bg-blue-50 hover:text-blue-900 border-none bg-transparent">
+                                                    <i class="fa fa-refresh mr-2 text-blue-500 action-icon"></i>
+                                                    <span>Consultar</span>
+                                                </button>
+                                                {% if not fila.estado_sri %}
+                                                <div class="border-t border-gray-100"></div>
+                                                <button type="button" onclick="eliminarFactura({{ fila.id }})" class="flex items-center w-full text-left px-3 py-1.5 text-xs text-red-700 hover:bg-red-50 hover:text-red-900 border-none bg-transparent cursor-pointer">
+                                                    <i class="fa fa-trash mr-2 text-red-500 action-icon"></i>
+                                                    <span>Eliminar</span>
+                                                </button>
+                                                {% endif %}
+                                                {% if fila.estado_sri == 'AUTORIZADA' or fila.estado_sri == 'AUTORIZADO' %}
+                                                <button onclick="enviarFacturaEmail({{ fila.id }})"
+                                                        class="flex items-center w-full text-left px-3 py-1.5 text-xs text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 border-none bg-transparent">
+                                                    <i class="fa fa-envelope mr-2 text-indigo-500 action-icon"></i>
+                                                    <span>Enviar Email</span>
+                                                </button>
+                                                <div class="border-t border-gray-100"></div>
+                                                <a href="/inventario/guias-remision/emitir/?factura_id={{ fila.id }}" class="flex items-center w-full text-left px-3 py-1.5 text-xs text-orange-700 hover:bg-orange-50 hover:text-orange-900" style="text-decoration: none;">
+                                                    <i class="fa fa-truck mr-2 text-orange-500 action-icon"></i>
+                                                    <span>Guía de Remisión</span>
+                                                </a>
+                                                <button type="button" onclick="abrirModalFacturadorNotaDebito({{ fila.id }})" class="flex items-center w-full text-left px-3 py-1.5 text-xs text-orange-700 hover:bg-orange-50 hover:text-orange-900 border-none bg-transparent cursor-pointer">
+                                                    <i class="fa fa-plus-circle mr-2 text-orange-500 action-icon"></i>
+                                                    <span>Nota de Débito</span>
+                                                </button>
+                                                <button type="button" onclick="abrirModalFacturadorNotaCredito({{ fila.id }})" class="flex items-center w-full text-left px-3 py-1.5 text-xs text-red-700 hover:bg-red-50 hover:text-red-900 border-none bg-transparent cursor-pointer">
+                                                    <i class="fa fa-minus-circle mr-2 text-red-500 action-icon"></i>
+                                                    <span>Nota de Crédito</span>
+                                                </button>
+                                                <div class="border-t border-gray-100"></div>
+                                                <button type="button" onclick="anularFactura({{ fila.id }})" class="flex items-center w-full text-left px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-100 hover:text-gray-900 border-none bg-transparent cursor-pointer">
+                                                    <i class="fa fa-ban mr-2 text-gray-500 action-icon"></i>
+                                                    <span>Anular Factura</span>
+                                                </button>
+                                                {% endif %}
+                                                <div class="border-t border-gray-100"></div>
+                                                <a href="/inventario/generarFactura/{{ fila.id }}" class="flex items-center px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-100 hover:text-gray-900 no-underline" style="text-decoration:none;">
+                                                    <i class="fa fa-file-text-o mr-2 text-gray-500 action-icon"></i>
+                                                    <span>CSV</span>
+                                                </a>
+                                                <a href="{% url 'inventario:generarFacturaPDF' fila.id %}" class="flex items-center px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700 no-underline" style="text-decoration:none;" target="_blank">
+                                                    <i class="fa fa-file-pdf-o mr-2 text-red-500 action-icon"></i>
+                                                    <span>PDF</span>
+                                                </a>
+                                                <a href="/inventario/sri/xml/{{ fila.id }}" class="flex items-center px-3 py-1.5 text-xs text-purple-700 hover:bg-purple-50 hover:text-purple-900 no-underline" style="text-decoration:none;" target="_blank">
+                                                    <i class="fa fa-file-code-o mr-2 text-purple-500 action-icon"></i>
+                                                    <span>XML</span>
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    </div>
+                    
+                    <!-- Paginación -->
+                    <div class="flex flex-col sm:flex-row justify-between items-center mt-3 pt-3 border-t border-gray-200 space-y-2 sm:space-y-0" id="paginacion-container">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs text-gray-600">Mostrando</span>
+                            <span class="text-xs font-medium text-gray-900" id="rango-actual">1-5</span>
+                            <span class="text-xs text-gray-600">de</span>
+                            <span class="text-xs font-medium text-gray-900" id="total-facturas">{{ tabla|length }}</span>
+                            <span class="text-xs text-gray-600">facturas</span>
+                        </div>
+                        
+                        <div class="flex items-center space-x-1">
+                            <!-- Botón Anterior -->
+                            <button id="btn-anterior" type="button" onclick="cambiarPagina(-1)" class="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 text-xs font-medium rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200 border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed">
+                                <i class="fa fa-chevron-left mr-1 text-xs"></i>
+                                Anterior
+                            </button>
+                            
+                            <!-- Números de página -->
+                            <div id="numeros-pagina" class="flex items-center space-x-1">
+                                <!-- Los números de página se generan dinámicamente -->
+                            </div>
+                            
+                            <!-- Botón Siguiente -->
+                            <button id="btn-siguiente" type="button" onclick="cambiarPagina(1)" class="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 text-xs font-medium rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200 border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed">
+                                Siguiente
+                                <i class="fa fa-chevron-right ml-1 text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ✅ CSS TABLA COMPACTA -->
+<style>
+/* Tabla compacta */
+.tabla-compacta th {
+    padding: 8px 12px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+}
+
+.tabla-compacta td {
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+}
+
+.tabla-compacta th {
+    background-color: #f9fafb !important;
+    border-bottom: 1px solid #e5e7eb !important;
+}
+
+
+.tabla-compacta td {
+    border-bottom: 1px solid #f3f4f6 !important;
+}
+
+/* Dropdown overlay panel (solo Facturas) */
+.factura-dropdown-wrapper .dropdown-panel { position: fixed; width: 11rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 0.5rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); z-index: 9999; }
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .tabla-compacta th,
+    .tabla-compacta td {
+        padding: 4px 8px !important;
+        font-size: 11px !important;
+    }
+}
+</style>
+
+<script>
+    // ✅ VARIABLES GLOBALES DE PAGINACIÓN
+    let paginaActual = 1;
+    const elementosPorPagina = 5;
+    let totalElementos = 0;
+    let totalPaginas = 0;
+    let filasOriginales = []; // Para almacenar todas las filas
+    let filasFiltradas = []; // Para almacenar filas filtradas
+
+    // ✅ Persistencia SOLO de fechas (Desde/Hasta)
+    const LISTA_FACTURAS_FECHAS_STORAGE_KEY = 'listarFacturas.fechas.v1';
+    // ✅ Persistencia de filtros avanzados (Ambiente, Almacén, Estado, Anulada, Búsqueda)
+    const LISTA_FACTURAS_FILTROS_STORAGE_KEY = 'listarFacturas.filtros.v1';
+
+    function guardarFechas() {
+        try {
+            localStorage.setItem(
+                LISTA_FACTURAS_FECHAS_STORAGE_KEY,
+                JSON.stringify({
+                    desde: document.getElementById('fecha-desde')?.value || '',
+                    hasta: document.getElementById('fecha-hasta')?.value || '',
+                })
+            );
+        } catch (e) {
+            // noop
+        }
+    }
+
+    function restaurarFechas() {
+        try {
+            const raw = localStorage.getItem(LISTA_FACTURAS_FECHAS_STORAGE_KEY);
+            if (!raw) return false;
+            const parsed = JSON.parse(raw);
+            const desde = parsed?.desde || '';
+            const hasta = parsed?.hasta || '';
+            const desdeEl = document.getElementById('fecha-desde');
+            const hastaEl = document.getElementById('fecha-hasta');
+            if (desdeEl) desdeEl.value = desde;
+            if (hastaEl) hastaEl.value = hasta;
+            return !!(desde || hasta);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    // ✅ GUARDAR FILTROS AVANZADOS
+    function guardarFiltrosAvanzados() {
+        try {
+            const data = {
+                ambiente: document.getElementById('filtro-ambiente')?.value || 'produccion',
+                almacen: document.getElementById('filtro-almacen')?.value || '',
+                estado: document.getElementById('filtro-estado')?.value || '',
+                anulada: document.getElementById('filtro-anulada')?.value || 'activas',
+                texto: document.getElementById('buscar-factura')?.value || ''
+            };
+            localStorage.setItem(LISTA_FACTURAS_FILTROS_STORAGE_KEY, JSON.stringify(data));
+        } catch (e) {
+            // noop
+        }
+    }
+
+    // ✅ RESTAURAR FILTROS AVANZADOS
+    function restaurarFiltrosAvanzados() {
+        try {
+            const raw = localStorage.getItem(LISTA_FACTURAS_FILTROS_STORAGE_KEY);
+            if (!raw) return false;
+            const parsed = JSON.parse(raw);
+            const ambEl = document.getElementById('filtro-ambiente');
+            const almEl = document.getElementById('filtro-almacen');
+            const estEl = document.getElementById('filtro-estado');
+            const anulEl = document.getElementById('filtro-anulada');
+            const buscarEl = document.getElementById('buscar-factura');
+            if (ambEl && parsed?.ambiente) ambEl.value = parsed.ambiente;
+            if (almEl && parsed?.almacen !== undefined) almEl.value = parsed.almacen;
+            if (estEl && parsed?.estado !== undefined) estEl.value = parsed.estado;
+            if (anulEl && parsed?.anulada) anulEl.value = parsed.anulada;
+            if (buscarEl && parsed?.texto !== undefined) buscarEl.value = parsed.texto;
+            actualizarContadorFiltros();
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    // ✅ INICIALIZAR PAGINACIÓN AL CARGAR LA PÁGINA
+    document.addEventListener('DOMContentLoaded', function() {
+        // Guardar referencia a todas las filas
+        filasOriginales = Array.from(document.querySelectorAll('.factura-row'));
+        filasFiltradas = [...filasOriginales];
+
+        // Restaurar fechas si existen; si no, mostrar todo
+        restaurarFechas();
+        // Restaurar filtros avanzados (Ambiente, etc.)
+        restaurarFiltrosAvanzados();
+
+        // Mostrar resultados iniciales
+        aplicarTodosLosFiltros();
+    });
+
+    // ✅ FUNCIÓN DE BÚSQUEDA
+    function buscarFactura() {
+        guardarFiltrosAvanzados();
+        aplicarTodosLosFiltros();
+    }
+
+    // ✅ FUNCIÓN PARA FILTRAR POR FECHAS
+    function filtrarPorFechas() {
+        guardarFechas();
+        aplicarTodosLosFiltros();
+    }
+
+    // ✅ FUNCIÓN PARA TOGGLE DEL DROPDOWN DE FILTROS
+    function toggleFiltrosDropdown() {
+        const dropdown = document.getElementById('filtrosDropdown');
+        dropdown.classList.toggle('hidden');
+    }
+
+    // Cerrar dropdown al hacer click fuera
+    document.addEventListener('click', function(event) {
+        const dropdown = document.getElementById('filtrosDropdown');
+        const btn = document.getElementById('btnFiltros');
+        if (dropdown && btn && !dropdown.contains(event.target) && !btn.contains(event.target)) {
+            dropdown.classList.add('hidden');
+        }
+    });
+
+    // ✅ FUNCIÓN PARA APLICAR FILTROS (almacén y estado)
+    function aplicarFiltros() {
+        guardarFiltrosAvanzados();
+        aplicarTodosLosFiltros();
+        actualizarContadorFiltros();
+        // Cerrar el dropdown después de aplicar filtro
+        document.getElementById('filtrosDropdown').classList.add('hidden');
+    }
+
+    // ✅ FUNCIÓN PARA ACTUALIZAR CONTADOR DE FILTROS ACTIVOS
+    function actualizarContadorFiltros() {
+        const filtroAmbiente = document.getElementById('filtro-ambiente')?.value || 'produccion';
+        const filtroAlmacen = document.getElementById('filtro-almacen').value;
+        const filtroEstado = document.getElementById('filtro-estado').value;
+        const filtroAnulada = document.getElementById('filtro-anulada')?.value || 'activas';
+        let count = 0;
+        if (filtroAmbiente && filtroAmbiente !== 'produccion') count++;
+        if (filtroAlmacen) count++;
+        if (filtroEstado) count++;
+        if (filtroAnulada && filtroAnulada !== 'activas') count++;
+        
+        const badge = document.getElementById('filtrosActivos');
+        if (count > 0) {
+            badge.textContent = count;
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    }
+
+    // ✅ FUNCIÓN PARA LIMPIAR FILTROS AVANZADOS
+    function limpiarFiltrosAvanzados() {
+        const ambienteEl = document.getElementById('filtro-ambiente');
+        if (ambienteEl) ambienteEl.value = 'produccion';
+        const anuladaEl = document.getElementById('filtro-anulada');
+        if (anuladaEl) anuladaEl.value = 'activas';
+        document.getElementById('filtro-almacen').value = '';
+        document.getElementById('filtro-estado').value = '';
+        aplicarFiltros();
+    }
+
+    // ✅ FUNCIÓN PARA LIMPIAR FILTROS DE FECHA
+    function limpiarFiltrosFecha() {
+        document.getElementById('fecha-desde').value = '';
+        document.getElementById('fecha-hasta').value = '';
+        guardarFechas();
+        aplicarTodosLosFiltros();
+    }
+
+    // ✅ FUNCIÓN PRINCIPAL QUE APLICA TODOS LOS FILTROS
+    function aplicarTodosLosFiltros() {
+        const textoBusqueda = document.getElementById('buscar-factura').value.toLowerCase().trim();
+        const fechaDesde = document.getElementById('fecha-desde').value;
+        const fechaHasta = document.getElementById('fecha-hasta').value;
+        const filtroAmbiente = document.getElementById('filtro-ambiente')?.value || 'produccion';
+        const filtroAlmacen = document.getElementById('filtro-almacen').value;
+        const filtroAnulada = document.getElementById('filtro-anulada')?.value || 'activas';
+        const filtroEstado = document.getElementById('filtro-estado').value;
+        
+        filasFiltradas = filasOriginales.filter(fila => {
+            // Filtro de texto
+            let cumpleTexto = true;
+            if (textoBusqueda) {
+                const textoFila = fila.textContent.toLowerCase();
+                cumpleTexto = textoFila.includes(textoBusqueda);
+            }
+            
+            // Filtro de fechas - la fecha está en la 3ra columna (índice 2)
+            let cumpleFecha = true;
+            if (fechaDesde || fechaHasta) {
+                const celdaFecha = fila.querySelectorAll('td')[2]; // 3ra columna
+                if (celdaFecha) {
+                    const textoFecha = celdaFecha.textContent.trim(); // Formato: dd/mm/yyyy
+                    const partes = textoFecha.split('/');
+                    if (partes.length === 3) {
+                        // Convertir dd/mm/yyyy a yyyy-mm-dd para comparación
+                        const fechaFila = `${partes[2]}-${partes[1]}-${partes[0]}`;
+                        
+                        if (fechaDesde && fechaFila < fechaDesde) {
+                            cumpleFecha = false;
+                        }
+                        if (fechaHasta && fechaFila > fechaHasta) {
+                            cumpleFecha = false;
+                        }
+                    }
+                }
+            }
+            
+            // Filtro por almacén
+            let cumpleAlmacen = true;
+            if (filtroAlmacen) {
+                const almacenId = fila.dataset.almacenId || '';
+                cumpleAlmacen = almacenId === filtroAlmacen;
+            }
+
+            // Filtro por ambiente (por defecto: producción)
+            let cumpleAmbiente = true;
+            if (filtroAmbiente) {
+                const ambienteFila = fila.dataset.ambiente || 'produccion';
+                cumpleAmbiente = ambienteFila === filtroAmbiente;
+            }
+
+            // Filtro por estado de factura (activas/anuladas)
+            let cumpleAnulada = true;
+            if (filtroAnulada) {
+                const anuladaFila = fila.dataset.anulada || 'activas';
+                cumpleAnulada = anuladaFila === filtroAnulada;
+            }
+            
+            // Filtro por estado
+            let cumpleEstado = true;
+            if (filtroEstado) {
+                const estadoFila = fila.dataset.estado || '';
+                cumpleEstado = estadoFila === filtroEstado;
+            }
+            
+            return cumpleTexto && cumpleFecha && cumpleAlmacen && cumpleAmbiente && cumpleAnulada && cumpleEstado;
+        });
+        
+        // Actualizar contador visible
+        const totalVisible = document.getElementById('total-visible');
+        if (totalVisible) {
+            totalVisible.textContent = filasFiltradas.length;
+        }
+        
+        // Reiniciar paginación con las filas filtradas
+        paginaActual = 1;
+        inicializarPaginacion();
+    }
+
+    function inicializarPaginacion() {
+        // Primero ocultar TODAS las filas originales
+        filasOriginales.forEach(fila => fila.style.display = 'none');
+        
+        totalElementos = filasFiltradas.length;
+        totalPaginas = Math.ceil(totalElementos / elementosPorPagina);
+        
+        console.log(`Total elementos filtrados: ${totalElementos}, Total páginas: ${totalPaginas}`);
+        
+        // Ocultar paginación si hay 5 o menos elementos
+        const contenedorPaginacion = document.getElementById('paginacion-container');
+        if (totalElementos <= elementosPorPagina) {
+            contenedorPaginacion.style.display = 'none';
+            // Mostrar solo los elementos filtrados
+            filasFiltradas.forEach(fila => fila.style.display = '');
+        } else {
+            contenedorPaginacion.style.display = 'flex';
+            mostrarPagina(1);
+        }
+        
+        actualizarInfoPaginacion();
+        generarNumerosPagina();
+    }
+
+    function mostrarPagina(numeroPagina) {
+        // Primero ocultar TODAS las filas originales
+        filasOriginales.forEach(fila => fila.style.display = 'none');
+        
+        const inicio = (numeroPagina - 1) * elementosPorPagina;
+        const fin = inicio + elementosPorPagina;
+
+        // Mostrar solo las filas filtradas de la página actual
+        filasFiltradas.forEach((fila, index) => {
+            if (index >= inicio && index < fin) {
+                fila.style.display = '';
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        paginaActual = numeroPagina;
+        actualizarBotonesPaginacion();
+        actualizarInfoPaginacion();
+        generarNumerosPagina();
+    }
+
+    function cambiarPagina(direccion) {
+        const nuevaPagina = paginaActual + direccion;
+        
+        if (nuevaPagina >= 1 && nuevaPagina <= totalPaginas) {
+            mostrarPagina(nuevaPagina);
+        }
+    }
+
+    function irAPagina(numeroPagina) {
+        if (numeroPagina >= 1 && numeroPagina <= totalPaginas) {
+            mostrarPagina(numeroPagina);
+        }
+    }
+
+    function actualizarBotonesPaginacion() {
+        const btnAnterior = document.getElementById('btn-anterior');
+        const btnSiguiente = document.getElementById('btn-siguiente');
+
+        if (btnAnterior) {
+            btnAnterior.disabled = paginaActual <= 1;
+            if (paginaActual <= 1) {
+                btnAnterior.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                btnAnterior.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        if (btnSiguiente) {
+            btnSiguiente.disabled = paginaActual >= totalPaginas;
+            if (paginaActual >= totalPaginas) {
+                btnSiguiente.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                btnSiguiente.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+    }
+
+    function actualizarInfoPaginacion() {
+        const inicio = Math.min((paginaActual - 1) * elementosPorPagina + 1, totalElementos);
+        const fin = Math.min(paginaActual * elementosPorPagina, totalElementos);
+
+        const rangoActual = document.getElementById('rango-actual');
+        const totalFacturasSpan = document.getElementById('total-facturas');
+
+        if (rangoActual) {
+            if (totalElementos === 0) {
+                rangoActual.textContent = '0-0';
+            } else {
+                rangoActual.textContent = `${inicio}-${fin}`;
+            }
+        }
+
+        if (totalFacturasSpan) {
+            totalFacturasSpan.textContent = totalElementos;
+        }
+    }
+
+    function generarNumerosPagina() {
+        const contenedor = document.getElementById('numeros-pagina');
+        if (!contenedor) return;
+
+        contenedor.innerHTML = '';
+
+        // No mostrar números si hay una sola página o menos
+        if (totalPaginas <= 1) return;
+
+        // Mostrar hasta 5 números de página
+        let inicio = Math.max(1, paginaActual - 2);
+        let fin = Math.min(totalPaginas, inicio + 4);
+
+        // Ajustar si estamos cerca del final
+        if (fin - inicio < 4) {
+            inicio = Math.max(1, fin - 4);
+        }
+
+        for (let i = inicio; i <= fin; i++) {
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.textContent = i;
+            boton.onclick = () => irAPagina(i);
+            
+            boton.className = `inline-flex items-center px-2 py-1.5 text-xs font-medium rounded-md transition-all duration-200 focus:outline-none focus:ring-2`;
+            
+            if (i === paginaActual) {
+                boton.className += ` bg-gray-800 text-white focus:ring-gray-600`;
+            } else {
+                boton.className += ` bg-gray-100 text-gray-700 hover:bg-gray-200 focus:ring-gray-400 border border-gray-300`;
+            }
+
+            contenedor.appendChild(boton);
+        }
+    }
+
+    // ✅ Dropdown overlay fijo con colisiones, toggle real y cierre externo (aislado a Facturas)
+    function facturasCloseAllDropdowns() {
+        document.querySelectorAll('[id^="facturas-dropdown-panel-"]').forEach(d => d.classList.add('hidden'));
+    }
+    function facturasToggleDropdown(btn, key) {
+        const panel = document.getElementById('facturas-dropdown-panel-' + key);
+        if (!panel) return;
+        const isOpen = !panel.classList.contains('hidden');
+        if (isOpen) {
+            panel.classList.add('hidden');
+            return;
+        }
+        // Cerrar otros paneles de Facturas
+        document.querySelectorAll('[id^="facturas-dropdown-panel-"]').forEach(d => { if (d !== panel) d.classList.add('hidden'); });
+        // Mostrar para medir
+        panel.classList.remove('hidden');
+        panel.style.visibility = 'hidden';
+        const rect = btn.getBoundingClientRect();
+        const panelWidth = panel.offsetWidth || 176;
+        const panelHeight = panel.offsetHeight || 140;
+        let left = Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 8);
+        if (left < 8) left = 8;
+        let top = rect.bottom + 4;
+        if (top + panelHeight > window.innerHeight - 8) {
+            top = Math.max(8, rect.top - panelHeight - 4);
+        }
+        panel.style.left = left + 'px';
+        panel.style.top = top + 'px';
+        panel.style.visibility = 'visible';
+    }
+    // Cerrar solo cuando el click sea fuera del wrapper de Facturas y del panel de Facturas
+    document.addEventListener('click', function(event) {
+        const insideWrapper = event.target.closest('.factura-dropdown-wrapper');
+        const isPanel = event.target.closest('[id^="facturas-dropdown-panel-"]');
+        if (!insideWrapper && !isPanel) facturasCloseAllDropdowns();
+    });
+    window.addEventListener('resize', facturasCloseAllDropdowns);
+
+    // Función para obtener cookies
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // ✅ FUNCIÓN ENVIAR DOCUMENTO AL SRI
+    function enviarDocumento(facturaId) {
+        const loadingHtml = `
+            <div id="loading-modal" class="fixed inset-0 z-50 overflow-y-auto" style="background-color: rgba(0, 0, 0, 0.5);">
+                <div class="flex items-center justify-center min-h-screen">
+                    <div class="bg-white rounded-lg p-6 max-w-md mx-4">
+                        <div class="text-center">
+                            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
+                            <h3 class="text-lg font-medium text-gray-900 mb-2">Enviando al SRI...</h3>
+                            <p class="text-sm text-gray-500">Generando XML, firmando y enviando al SRI</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', loadingHtml);
+
+        fetch(`/inventario/sri/enviar/${facturaId}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json',
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            const loadingModal = document.getElementById('loading-modal');
+            if (loadingModal) {
+                loadingModal.remove();
+            }
+
+            if (data.success) {
+                mostrarModal({
+                    titulo: '📨 Envío Exitoso',
+                    mensaje: `Estado: ${data.resultado.estado || ''}`,
+                    detalles: data.resultado.mensajes && data.resultado.mensajes.length ? `<pre class="mt-4 text-xs bg-gray-100 p-2 rounded">${JSON.stringify(data.resultado.mensajes, null, 2)}</pre>` : '',
+                    tipo: 'success'
+                });
+                // No recargar: mantener fechas y filtros del usuario.
+            } else {
+                mostrarModal({
+                    titulo: '❌ Error en Envío',
+                    mensaje: data.message,
+                    detalles: data.resultado && data.resultado.mensajes ? `<pre class="mt-4 text-xs bg-gray-100 p-2 rounded">${JSON.stringify(data.resultado.mensajes, null, 2)}</pre>` : '',
+                    tipo: 'error'
+                });
+            }
+        })
+        .catch(error => {
+            const loadingModal = document.getElementById('loading-modal');
+            if (loadingModal) {
+                loadingModal.remove();
+            }
+
+            mostrarModal({
+                titulo: '🔥 Error de Conexión',
+                mensaje: 'No se pudo conectar con el servidor',
+                detalles: `<p class="mt-2 text-sm text-gray-600">Error: ${error.message}</p>`,
+                tipo: 'error'
+            });
+        });
+    }
+
+    // ✅ FUNCIÓN ENVIAR FACTURA POR EMAIL
+    function enviarFacturaEmail(facturaId) {
+        fetch(`/inventario/sri/enviar-email/${facturaId}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json',
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                mostrarModal({
+                    titulo: '📧 Email enviado',
+                    mensaje: data.message,
+                    tipo: 'success'
+                });
+                // No recargar: mantener fechas y filtros del usuario.
+            } else {
+                mostrarModal({
+                    titulo: '❌ Error',
+                    mensaje: data.message,
+                    tipo: 'error'
+                });
+            }
+        })
+        .catch(error => {
+            mostrarModal({
+                titulo: '🔥 Error de Conexión',
+                mensaje: 'No se pudo conectar con el servidor',
+                detalles: `<p class="mt-2 text-sm text-gray-600">Error: ${error.message}</p>`,
+                tipo: 'error'
+            });
+        });
+    }
+
+    // ✅ FUNCIÓN CONSULTAR ESTADO EN SRI
+    function consultarEstado(facturaId) {
+        fetch(`/inventario/sri/consultar/${facturaId}/`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // La vista suele devolver en el root (no siempre en data.resultado)
+                    const info = data.resultado || data || {};
+                    const estadoTxt = (info.estado_sri || info.estado || '').toString().toUpperCase().trim();
+                    const esAutorizada = estadoTxt === 'AUTORIZADA' || estadoTxt === 'AUTORIZADO' || (!!info.numero_autorizacion && !!info.fecha_autorizacion);
+                    const tipo = esAutorizada ? 'success' : 'info';
+                    const titulo = esAutorizada ? '✅ Factura autorizada' : '🔍 Estado del SRI';
+                    const mensaje = esAutorizada
+                        ? (info.mensaje || 'Esta factura ya se encuentra autorizada.')
+                        : `Estado: ${estadoTxt || 'DESCONOCIDO'}`;
+                    const detallesExtra = [];
+                    if (info.numero_autorizacion) detallesExtra.push(`<p class="mt-2 text-sm">Número autorización: <span class="font-mono">${info.numero_autorizacion}</span></p>`);
+                    if (info.fecha_autorizacion) detallesExtra.push(`<p class="mt-1 text-sm">Fecha autorización: ${info.fecha_autorizacion}</p>`);
+                    const detalleMsg = info.mensaje_sri || info.detalle || '';
+                    const detalles = [
+                        detalleMsg ? `<p class="mt-4 text-sm">${detalleMsg}</p>` : '',
+                        ...detallesExtra,
+                    ].join('');
+
+                    mostrarModal({ titulo, mensaje, detalles, tipo });
+                } else {
+                    mostrarModal({
+                        titulo: '❌ Error en Consulta',
+                        mensaje: data.message || 'No se pudo consultar el estado.',
+                        tipo: 'error'
+                    });
+                }
+            })
+            .catch(error => {
+                mostrarModal({
+                    titulo: '🔥 Error de Conexión',
+                    mensaje: 'No se pudo conectar con el servidor',
+                    detalles: `<p class="mt-2 text-sm text-gray-600">Error: ${error.message}</p>`,
+                    tipo: 'error'
+                });
+            });
+    }
+
+    // Función auxiliar para mostrar modales
+    function mostrarModal({titulo, mensaje, detalles = '', tipo = 'info'}) {
+        const iconos = {
+            success: '✅',
+            error: '❌',
+            warning: '⚠️',
+            info: 'ℹ️'
+        };
+        
+        const colores = {
+            success: 'text-green-600',
+            error: 'text-red-600', 
+            warning: 'text-yellow-600',
+            info: 'text-blue-600'
+        };
+
+        const modalHtml = `
+            <div id="resultado-modal" class="fixed inset-0 z-50 overflow-y-auto" style="background-color: rgba(0, 0, 0, 0.5);">
+                <div class="flex items-center justify-center min-h-screen">
+                    <div class="bg-white rounded-lg p-6 max-w-lg mx-4">
+                        <div class="text-center">
+                            <div class="text-4xl mb-4">${iconos[tipo]}</div>
+                            <h3 class="text-lg font-medium ${colores[tipo]} mb-2">${titulo}</h3>
+                            <p class="text-gray-700 mb-4">${mensaje}</p>
+                            ${detalles}
+                            <button onclick="document.getElementById('resultado-modal').remove()" class="mt-4 px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600">
+                                Cerrar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+    }
+
+    // ===== MODAL DE AUTENTICACIÓN PARA NOTA DE CRÉDITO / DÉBITO =====
+    let facturaIdParaNota = null;
+    let tipoNota = null; // 'credito' | 'debito'
+
+    function abrirModalFacturadorNotaCredito(facturaId) {
+        facturaIdParaNota = facturaId;
+        tipoNota = 'credito';
+        document.getElementById('errorPassword').style.display = 'none';
+        document.getElementById('modalAutenticacionFacturador').style.display = 'flex';
+        document.getElementById('passwordFacturador').value = '';
+        document.getElementById('passwordFacturador').focus();
+    }
+
+    function abrirModalFacturadorNotaDebito(facturaId) {
+        facturaIdParaNota = facturaId;
+        tipoNota = 'debito';
+        document.getElementById('errorPassword').style.display = 'none';
+        document.getElementById('modalAutenticacionFacturador').style.display = 'flex';
+        document.getElementById('passwordFacturador').value = '';
+        document.getElementById('passwordFacturador').focus();
+    }
+
+    function cerrarModalFacturador() {
+        document.getElementById('modalAutenticacionFacturador').style.display = 'none';
+        facturaIdParaNota = null;
+        tipoNota = null;
+    }
+
+    async function validarFacturadorYRedirigir() {
+        const password = document.getElementById('passwordFacturador').value;
+        const errorDiv = document.getElementById('errorPassword');
+        
+        if (!password) {
+            errorDiv.textContent = 'Ingrese su contraseña';
+            errorDiv.style.display = 'block';
+            return;
+        }
+
+        try {
+            const response = await fetch('{% url "inventario:validar_facturador" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ password: password })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                // Autenticación exitosa, redirigir según tipo
+                if (tipoNota === 'debito') {
+                    window.location.href = `/inventario/notas-debito/crear/${facturaIdParaNota}/`;
+                } else {
+                    window.location.href = `/inventario/notas-credito/crear/${facturaIdParaNota}/`;
+                }
+            } else {
+                errorDiv.textContent = data.error || 'Contraseña incorrecta';
+                errorDiv.style.display = 'block';
+                document.getElementById('passwordFacturador').value = '';
+                document.getElementById('passwordFacturador').focus();
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            errorDiv.textContent = 'Error de conexión';
+            errorDiv.style.display = 'block';
+        }
+    }
+
+    // Permitir Enter en el campo de contraseña
+    document.addEventListener('DOMContentLoaded', function() {
+        const passwordInput = document.getElementById('passwordFacturador');
+        if (passwordInput) {
+            passwordInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    validarFacturadorYRedirigir();
+                }
+            });
+        }
+    });
+
+    // ===== ANULAR FACTURA =====
+    async function anularFactura(facturaId) {
+        if (!confirm('⚠️ ¿Está seguro de que desea anular esta factura?\n\nEsta acción no se puede deshacer.')) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/inventario/facturas/${facturaId}/anular/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                }
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                mostrarResultado('success', 'Factura Anulada', data.message || 'La factura ha sido anulada correctamente.');
+                // Recargar la página después de 2 segundos
+                setTimeout(() => {
+                    window.location.reload();
+                }, 2000);
+            } else {
+                mostrarResultado('error', 'Error al Anular', data.error || 'No se pudo anular la factura.');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            mostrarResultado('error', 'Error de Conexión', 'No se pudo conectar con el servidor.');
+        }
+    }
+
+    // ===== ELIMINAR FACTURA LOCAL (Modal de confirmación) =====
+    function eliminarFactura(facturaId) {
+        const modalId = 'confirmar-eliminar-factura-modal';
+        const existente = document.getElementById(modalId);
+        if (existente) existente.remove();
+
+        const host = window.location.host;
+        const nextParam = encodeURIComponent(window.location.pathname + window.location.search);
+        const html = `
+            <div id="${modalId}" class="fixed inset-0 z-50 overflow-y-auto" style="background-color: rgba(0, 0, 0, 0.5);">
+                <div class="flex items-center justify-center min-h-screen">
+                    <div class="bg-white rounded-lg p-5 max-w-sm mx-4 shadow-lg">
+                        <div class="flex items-center mb-3">
+                            <i class="fa fa-globe text-gray-700 mr-2"></i>
+                            <span class="text-xs text-gray-500">${host}</span>
+                        </div>
+                        <h3 class="text-sm font-semibold text-gray-900 mb-2">¿Está seguro de eliminar esta factura local?</h3>
+                        <p class="text-xs text-gray-600 mb-4">Esta acción no se puede deshacer.</p>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" class="px-3 py-1.5 text-xs bg-gray-200 text-gray-800 rounded hover:bg-gray-300" onclick="document.getElementById('${modalId}').remove()">Cancelar</button>
+                            <button type="button" class="px-3 py-1.5 text-xs bg-red-600 text-white rounded hover:bg-red-700" onclick="window.location.href='/inventario/eliminar/factura/${facturaId}?next=${nextParam}'">Aceptar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        document.body.insertAdjacentHTML('beforeend', html);
+    }
+
+    // ===== POLLING ESTADO SRI EN LISTA (cada 30s) =====
+    function _normalizarEstadoSRI(estado) {
+        return String(estado || '').trim().toUpperCase().replace(/\s+/g, '_');
+    }
+
+    function _truncate(texto, maxLen = 15) {
+        const t = String(texto || '');
+        if (!t) return '';
+        if (t.length <= maxLen) return t;
+        return t.slice(0, maxLen) + '...';
+    }
+
+    function _renderEstadoSriCellHtml({ estado, numeroAutorizacion, claveAcceso }) {
+        const estadoN = _normalizarEstadoSRI(estado);
+
+        if (estadoN === 'ANULADA') {
+            return `
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                    <i class="fa fa-ban mr-1 text-xs"></i>🚫 Anulada
+                </span>
+                <div class="text-xs text-gray-500 mt-0.5">Documento anulado</div>
+            `;
+        }
+
+        if (estadoN === 'AUTORIZADA' || estadoN === 'AUTORIZADO') {
+            if (numeroAutorizacion) {
+                return `
+                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        <i class="fa fa-check-circle mr-1 text-xs"></i>✅ Autorizada
+                    </span>
+                    <div class="text-xs text-gray-500 mt-0.5">${_truncate(numeroAutorizacion, 15)}</div>
+                `;
+            }
+            return `
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                    <i class="fa fa-exclamation-circle mr-1 text-xs"></i>⚠️ Inconsistente
+                </span>
+                <div class="text-xs text-red-500 mt-0.5">Sin autorización válida</div>
+            `;
+        }
+
+        if (estadoN === 'RECHAZADA' || estadoN === 'NO_AUTORIZADA' || estadoN === 'NO_AUTORIZADO' || estadoN === 'DEVUELTA') {
+            return `
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                    <i class="fa fa-times-circle mr-1 text-xs"></i>❌ No Autorizada
+                </span>
+                <div class="text-xs text-gray-500 mt-0.5">${_truncate(claveAcceso, 15)}</div>
+            `;
+        }
+
+        if (estadoN === 'RECIBIDA') {
+            return `
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                    <i class="fa fa-clock mr-1 text-xs"></i>📨 Recibida
+                </span>
+                <div class="text-xs text-gray-500 mt-0.5">${_truncate(claveAcceso, 15)}</div>
+            `;
+        }
+
+        if (estadoN === 'PENDIENTE') {
+            return `
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                    <i class="fa fa-hourglass-half mr-1 text-xs"></i>⏳ Pendiente
+                </span>
+                <div class="text-xs text-gray-500 mt-0.5">${_truncate(claveAcceso, 15)}</div>
+            `;
+        }
+
+        if (estadoN === 'ERROR') {
+            return `
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                    <i class="fa fa-exclamation-triangle mr-1 text-xs"></i>⚠️ Error SRI
+                </span>
+                <div class="text-xs text-gray-500 mt-0.5">${_truncate(claveAcceso, 15)}</div>
+            `;
+        }
+
+        if (estadoN) {
+            return `
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                    <i class="fa fa-info-circle mr-1 text-xs"></i>${estadoN}
+                </span>
+                <div class="text-xs text-gray-500 mt-0.5">${_truncate(claveAcceso, 15)}</div>
+            `;
+        }
+
+        if (claveAcceso) {
+            return `
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                    <i class="fa fa-clock mr-1 text-xs"></i>📝 Local
+                </span>
+                <div class="text-xs text-gray-500 mt-0.5">${_truncate(claveAcceso, 15)}</div>
+            `;
+        }
+
+        return `
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                <i class="fa fa-info-circle mr-1 text-xs"></i>SIN ESTADO
+            </span>
+        `;
+    }
+
+    async function _consultarEstadoSriFactura(row) {
+        const facturaId = row?.dataset?.facturaId;
+        if (!facturaId) return;
+
+        // Requerimiento: solo aplicar auto-consulta a facturas desde 01/01/2026
+        const fechaEmision = String(row?.dataset?.fechaEmision || '').trim();
+        if (!fechaEmision || fechaEmision < '2026-01-01') return;
+
+        const estadoActual = _normalizarEstadoSRI(row.dataset.estadoSri);
+        // Requerimiento: consultar únicamente después de que esté RECIBIDA
+        if (estadoActual !== 'RECIBIDA') return;
+
+        const cell = row.querySelector('.js-estado-sri-cell');
+        if (!cell) return;
+
+        // Construir URL del endpoint sin hardcodear rutas
+        const urlBase = '{% url "inventario:consultar_estado_sri" 0 %}';
+        const url = urlBase.replace('/0/', `/${facturaId}/`);
+
+        try {
+            const resp = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                credentials: 'same-origin'
+            });
+
+            const data = await resp.json();
+
+            if (!data || data.success !== true) {
+                // Si falla, no rompemos la UI; volvemos a intentar en el siguiente tick.
+                return;
+            }
+
+            const nuevoEstado = _normalizarEstadoSRI(data.estado);
+            const numeroAut = data.numero_autorizacion || '';
+            const clave = row.dataset.claveAcceso || '';
+
+            cell.innerHTML = _renderEstadoSriCellHtml({
+                estado: nuevoEstado,
+                numeroAutorizacion: numeroAut,
+                claveAcceso: clave,
+            });
+
+            // Mantener dataset actualizado para que el polling pare y filtros se comporten mejor.
+            row.dataset.estadoSri = nuevoEstado;
+
+            if (nuevoEstado === 'AUTORIZADA' || nuevoEstado === 'AUTORIZADO') {
+                row.dataset.estado = 'autorizada';
+            } else if (nuevoEstado === 'RECHAZADA' || nuevoEstado === 'NO_AUTORIZADA' || nuevoEstado === 'NO_AUTORIZADO' || nuevoEstado === 'DEVUELTA' || nuevoEstado === 'ERROR') {
+                row.dataset.estado = 'rechazada';
+            } else if (nuevoEstado === 'RECIBIDA') {
+                row.dataset.estado = 'pendiente';
+            }
+        } catch (e) {
+            console.error('Error consultando estado SRI:', e);
+        }
+    }
+
+    function iniciarPollingEstadoSriListado() {
+        const rows = Array.from(document.querySelectorAll('tr.factura-row[data-factura-id]'));
+        const hayPendientes = rows.some(r => {
+            const fechaEmision = String(r.dataset.fechaEmision || '').trim();
+            if (!fechaEmision || fechaEmision < '2026-01-01') return false;
+            const st = _normalizarEstadoSRI(r.dataset.estadoSri);
+            return st === 'RECIBIDA';
+        });
+        if (!hayPendientes) return;
+
+        const tick = async () => {
+            const rowsNow = Array.from(document.querySelectorAll('tr.factura-row[data-factura-id]'));
+            for (const row of rowsNow) {
+                await _consultarEstadoSriFactura(row);
+            }
+        };
+
+        // Ejecutar una vez y luego cada 30s
+        tick();
+        setInterval(tick, 30000);
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        iniciarPollingEstadoSriListado();
+    });
+</script>
+
+<!-- Modal de Autenticación del Facturador -->
+<div id="modalAutenticacionFacturador" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: 8px; padding: 30px; max-width: 400px; width: 90%; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <i class="fa fa-lock" style="font-size: 48px; color: #10b981; margin-bottom: 15px;"></i>
+            <h3 style="margin: 0; font-size: 20px; color: #333;">Autenticación Requerida</h3>
+            <p style="margin: 10px 0 0 0; color: #666; font-size: 14px;">Ingrese su contraseña de facturador</p>
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <label for="passwordFacturador" style="display: block; margin-bottom: 8px; font-weight: 600; color: #555; font-size: 14px;">
+                Contraseña
+            </label>
+            <input type="password" id="passwordFacturador" placeholder="Ingrese su contraseña" 
+                   style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; box-sizing: border-box;">
+            <div id="errorPassword" style="display: none; color: #dc2626; font-size: 12px; margin-top: 8px;"></div>
+        </div>
+        
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button onclick="cerrarModalFacturador()" type="button"
+                    style="padding: 10px 20px; background: #6b7280; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;">
+                <i class="fa fa-times mr-1"></i> Cancelar
+            </button>
+            <button onclick="validarFacturadorYRedirigir()" type="button"
+                    style="padding: 10px 20px; background: #10b981; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;">
+                <i class="fa fa-check mr-1"></i> Continuar
+            </button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

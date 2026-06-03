@@ -1,0 +1,468 @@
+{% extends "inventario/comun/base.html" %}
+
+{% block content %}
+<!-- ✅ ESTILOS PERSONALIZADOS PARA INPUTS COMPACTOS Y FINOS -->
+<style>
+    /* Inputs de texto, email, password, number, etc. */
+    input[type="text"], 
+    input[type="email"], 
+    input[type="password"], 
+    input[type="number"], 
+    input[type="tel"], 
+    input[type="url"],
+    input[type="date"],
+    input[type="datetime-local"],
+    textarea,
+    select {
+        width: 100% !important;
+        padding: 4px 8px !important; /* ✅ PADDING REDUCIDO */
+        border: 0.5px solid #d1d5db !important; /* ✅ BORDE MÁS FINO */
+        border-radius: 4px !important; /* ✅ BORDER RADIUS REDUCIDO */
+        font-size: 13px !important; /* ✅ FUENTE MÁS PEQUEÑA */
+        background-color: #ffffff !important;
+        transition: all 0.2s ease !important;
+        box-shadow: none !important;
+        height: 30px !important; /* ✅ ALTURA FIJA COMPACTA */
+    }
+
+    /* Estados focus - bordes aún más sutiles */
+    input[type="text"]:focus, 
+    input[type="email"]:focus, 
+    input[type="password"]:focus, 
+    input[type="number"]:focus, 
+    input[type="tel"]:focus, 
+    input[type="url"]:focus,
+    input[type="date"]:focus,
+    input[type="datetime-local"]:focus,
+    textarea:focus,
+    select:focus {
+        outline: none !important;
+        border-color: #60a5fa !important; /* ✅ AZUL MÁS SUAVE */
+        box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.08) !important; /* ✅ SOMBRA MÁS SUTIL */
+    }
+
+    /* Estados hover - interacción sutil */
+    input[type="text"]:hover, 
+    input[type="email"]:hover, 
+    input[type="password"]:hover, 
+    input[type="number"]:hover, 
+    input[type="tel"]:hover, 
+    input[type="url"]:hover,
+    input[type="date"]:hover,
+    input[type="datetime-local"]:hover,
+    textarea:hover,
+    select:hover {
+        border-color: #9ca3af !important; /* ✅ GRIS MÁS SUAVE AL HOVER */
+    }
+
+    /* Selects específicos */
+    select {
+        background-image: url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23d1d5db" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6,9 12,15 18,9"></polyline></svg>') !important;
+        background-repeat: no-repeat !important;
+        background-position: right 8px center !important;
+        background-size: 16px !important;
+        padding-right: 40px !important;
+        appearance: none !important;
+        -webkit-appearance: none !important;
+        -moz-appearance: none !important;
+    }
+
+    /* Checkboxes y radios */
+    input[type="checkbox"],
+    input[type="radio"] {
+        width: auto !important;
+        margin-right: 8px !important;
+        accent-color: #60a5fa !important; /* ✅ AZUL MÁS SUAVE */
+    }
+
+    /* Espaciado compacto */
+    .space-y-3 > * + * {
+        margin-top: 0.5rem !important; /* ✅ MARGEN REDUCIDO */
+    }
+
+    /* Labels más compactos */
+    label {
+        margin-bottom: 2px !important; /* ✅ MARGEN INFERIOR REDUCIDO */
+        font-size: 12px !important; /* ✅ FUENTE DE LABEL MÁS PEQUEÑA */
+    }
+
+    /* Descripción de ayuda más compacta */
+    .text-xs {
+        font-size: 10px !important; /* ✅ TEXTO DE AYUDA MÁS PEQUEÑO */
+        margin-top: 2px !important;
+    }
+
+    /* Estados disabled más sutiles */
+    input:disabled,
+    select:disabled,
+    textarea:disabled {
+        background-color: #f9fafb !important;
+        border-color: #e5e7eb !important;
+        color: #9ca3af !important;
+        cursor: not-allowed !important;
+    }
+
+    /* ✅ OCULTAR INPUT FILE NATIVO */
+    input[type="file"] {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        padding: 0 !important;
+        margin: -1px !important;
+        overflow: hidden !important;
+        clip: rect(0, 0, 0, 0) !important;
+        white-space: nowrap !important;
+        border-width: 0 !important;
+    }
+</style>
+
+<div class="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-2" style="min-height: auto; padding-top: 0px; padding-bottom: 10px;">
+    <div class="max-w-5xl mx-auto">
+
+        <!-- Messages Section -->
+        {% if messages %}
+            <div class="mb-3">
+                {% for message in messages %}
+                    <div class="bg-white rounded-lg shadow-md p-3 border-l-4 {% if message.tags == 'success' %}border-green-500 bg-green-50{% elif message.tags == 'error' %}border-red-500 bg-red-50{% elif message.tags == 'warning' %}border-yellow-500 bg-yellow-50{% else %}border-blue-500 bg-blue-50{% endif %}">
+                        <div class="flex items-center">
+                            <div class="flex-shrink-0">
+                                {% if message.tags == 'success' %}
+                                    <i class="fa fa-check-circle text-green-500 text-sm"></i>
+                                {% elif message.tags == 'error' %}
+                                    <i class="fa fa-exclamation-circle text-red-500 text-sm"></i>
+                                {% elif message.tags == 'warning' %}
+                                    <i class="fa fa-exclamation-triangle text-yellow-500 text-sm"></i>
+                                {% else %}
+                                    <i class="fa fa-info-circle text-blue-500 text-sm"></i>
+                                {% endif %}
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-xs font-medium {% if message.tags == 'success' %}text-green-800{% elif message.tags == 'error' %}text-red-800{% elif message.tags == 'warning' %}text-yellow-800{% else %}text-blue-800{% endif %}">
+                                    {{ message }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- Main Form -->
+        <div class="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden mt-4">
+            <!-- Header Integrado -->
+            <div class="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        {% if editar %}
+                            <i class="fa fa-edit text-gray-500"></i>
+                        {% else %}
+                            <i class="fa fa-plus-circle text-gray-500"></i>
+                        {% endif %}
+                    </div>
+                    <div class="ml-3">
+                        <h2 class="text-sm font-bold text-gray-800">
+                            {% if editar %}
+                                Editar Producto
+                            {% else %}
+                                Agregar Producto
+                            {% endif %}
+                        </h2>
+                        <p class="text-gray-500 text-xs">Complete todos los campos requeridos</p>
+                    </div>
+                </div>
+            </div>
+
+            <form role="form" method="POST" enctype="multipart/form-data" onsubmit="return validarTodo('producto')" class="p-3">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <!-- Columna 1 -->
+                    <div class="space-y-3">
+                        <!-- Código -->
+                        <div class="group">
+                            <label for="codigo" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fa fa-barcode text-gray-500 mr-1 text-xs"></i>
+                                {{ form.codigo.label }}
+                                <span class="text-green-600 text-xs font-normal">(Auto)</span>
+                            </label>
+                            {{ form.codigo }}
+                        </div>
+
+                        <!-- Descripción -->
+                        <div class="group">
+                            <label for="descripcion" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fa fa-tag text-gray-500 mr-1 text-xs"></i>
+                                {{ form.descripcion.label }}
+                                <span class="text-red-500">*</span>
+                            </label>
+                            {{ form.descripcion }}
+                        </div>
+
+                        <!-- Código de Barras -->
+                        <div class="group">
+                            <label for="codigo_barras" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fa fa-qrcode text-gray-500 mr-1 text-xs"></i>
+                                {{ form.codigo_barras.label }}
+                            </label>
+                            {{ form.codigo_barras }}
+                        </div>
+
+                        <!-- Categoría -->
+                        <div class="group">
+                            <label for="categoria" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fa fa-folder text-gray-500 mr-1 text-xs"></i>
+                                {{ form.categoria.label }}
+                            </label>
+                            {{ form.categoria }}
+                        </div>
+                    </div>
+
+                    <!-- Columna 2 -->
+                    <div class="space-y-3">
+                        <!-- Precio -->
+                        <div class="group">
+                            <label for="precio" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fa fa-dollar-sign text-gray-500 mr-1 text-xs"></i>
+                                {{ form.precio.label }}
+                            </label>
+                            {{ form.precio }}
+                        </div>
+
+                        <!-- Precio 2 -->
+                        <div class="group">
+                            <label for="precio2" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fa fa-dollar-sign text-gray-500 mr-1 text-xs"></i>
+                                {{ form.precio2.label }}
+                            </label>
+                            {{ form.precio2 }}
+                        </div>
+
+                        <!-- Checkbox ¿Tiene Inventario? -->
+                        <div class="group">
+                            <label class="flex items-center cursor-pointer">
+                                <input type="checkbox" id="tiene_inventario" name="tiene_inventario" 
+                                       class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 mr-2"
+                                       {% if form.tiene_inventario.value %}checked{% endif %}>
+                                <span class="text-xs font-semibold text-gray-700">
+                                    <i class="fa fa-cubes text-gray-500 mr-1 text-xs"></i>
+                                    ¿Tiene inventario?
+                                </span>
+                            </label>
+                        </div>
+
+                        <!-- Costo Actual (oculto por defecto) -->
+                        <div class="group inventario-field {% if not form.tiene_inventario.value %}hidden{% endif %}">
+                            <label for="costo_actual" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fa fa-calculator text-gray-500 mr-1 text-xs"></i>
+                                {{ form.costo_actual.label }}
+                            </label>
+                            {{ form.costo_actual }}
+                        </div>
+
+                        <!-- Disponible (oculto por defecto) -->
+                        <div class="group inventario-field {% if not form.tiene_inventario.value %}hidden{% endif %}">
+                            <label for="disponible" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fa fa-boxes text-gray-500 mr-1 text-xs"></i>
+                                {{ form.disponible.label }}
+                            </label>
+                            {{ form.disponible }}
+                        </div>
+                    </div>
+
+                    <!-- Columna 3 -->
+                    <div class="space-y-3">
+                        <!-- IVA -->
+                        <div class="group">
+                            <label for="iva" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fas fa-percent text-gray-500 mr-1 text-xs"></i>
+                                {{ form.iva.label }}
+                            </label>
+                            {{ form.iva }}
+                        </div>
+
+                        <!-- Precio IVA 1 -->
+                        <div class="group">
+                            <label for="precio_iva1" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fa fa-calculator text-gray-500 mr-1 text-xs"></i>
+                                {{ form.precio_iva1.label }}
+                            </label>
+                            {{ form.precio_iva1 }}
+                        </div>
+
+                        <!-- Precio IVA 2 -->
+                        <div class="group">
+                            <label for="precio_iva2" class="block text-xs font-semibold text-gray-700 mb-1">
+                                <i class="fa fa-calculator text-gray-500 mr-1 text-xs"></i>
+                                {{ form.precio_iva2.label }}
+                            </label>
+                            {{ form.precio_iva2 }}
+                        </div>
+
+                        <!-- Imagen del Producto -->
+                        <div class="group">
+                            <label for="imagen" class="block text-xs font-semibold text-gray-700 mb-2">
+                                <i class="fa fa-image text-gray-500 mr-1 text-xs"></i>
+                                {{ form.imagen.label }}
+                                <span class="text-gray-500 text-xs font-normal">(Opcional)</span>
+                            </label>
+                            
+                            <!-- Área de carga de imagen mejorada -->
+                            <div class="relative">
+                                <div id="imagen-preview-container" class="mb-2 hidden">
+                                    <div class="relative inline-block">
+                                        <img id="imagen-preview" src="" alt="Vista previa" class="h-24 w-24 object-cover rounded-lg border-2 border-green-300 shadow-lg">
+                                        <button type="button" onclick="limpiarImagen()" class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-7 h-7 flex items-center justify-center hover:bg-red-600 transition-colors shadow-lg hover:scale-110 transform">
+                                            <i class="fa fa-times text-sm"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <label for="imagen" id="imagen-upload-label" class="flex flex-col items-center justify-center w-full h-20 border-2 border-green-300 border-dashed rounded-lg cursor-pointer bg-gradient-to-br from-green-50 to-emerald-50 hover:from-green-100 hover:to-emerald-100 transition-all duration-300 hover:border-green-400 hover:shadow-md group">
+                                    <div class="flex flex-col items-center justify-center py-2">
+                                        <!-- Icono de nube animado -->
+                                        <svg class="w-8 h-8 mb-1 text-green-500 group-hover:text-green-600 transition-colors" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M5.5 13a3.5 3.5 0 01-.369-6.98 4 4 0 117.753-1.977A4.5 4.5 0 1113.5 13H11V9.413l1.293 1.293a1 1 0 001.414-1.414l-3-3a1 1 0 00-1.414 0l-3 3a1 1 0 001.414 1.414L9 9.414V13H5.5z"/>
+                                        </svg>
+                                        <p class="text-xs text-green-600 font-semibold group-hover:text-green-700">
+                                            <span class="font-bold">Click aquí</span> para cargar
+                                        </p>
+                                        <p class="text-xs text-green-400 group-hover:text-green-500">JPG, PNG o GIF (máx. 2MB)</p>
+                                    </div>
+                                    {{ form.imagen }}
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botones de Acción -->
+                <div class="mt-4 flex flex-col sm:flex-row justify-end space-y-2 sm:space-y-0 sm:space-x-3 pt-3 border-t border-gray-200">
+                    <button type="submit" class="inline-flex items-center justify-center px-4 py-2 bg-gray-800 text-white text-sm font-medium rounded-lg hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-600 focus:ring-offset-2 transition-all duration-200 shadow-sm">
+                        <i class="fa fa-save mr-2 text-xs"></i>
+                        {% if editar %}
+                            <span>Actualizar</span>
+                        {% else %}
+                            <span>Guardar</span>
+                        {% endif %}
+                    </button>
+                    <a href="{% url 'inventario:listarProductos' %}" class="inline-flex items-center justify-center px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 transition-all duration-200 border border-gray-300 no-underline" style="text-decoration: none !important; color: #374151 !important;">
+                        <i class="fa fa-arrow-left mr-2 text-xs" style="color: #374151 !important;"></i>
+                        <span style="color: #374151 !important;">Volver</span>
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // ✅ CHECKBOX TIENE INVENTARIO
+        const tieneInventarioCheckbox = document.getElementById('tiene_inventario');
+        const inventarioFields = document.querySelectorAll('.inventario-field');
+        
+        function toggleInventarioFields() {
+            inventarioFields.forEach(field => {
+                const input = field.querySelector('input');
+                if (tieneInventarioCheckbox.checked) {
+                    field.classList.remove('hidden');
+                    // Restaurar required si es necesario
+                    if (input) input.removeAttribute('disabled');
+                } else {
+                    field.classList.add('hidden');
+                    // Limpiar valores y quitar required cuando se oculta
+                    if (input) {
+                        input.value = '';
+                        input.removeAttribute('required');
+                        input.setAttribute('disabled', 'disabled');
+                    }
+                }
+            });
+        }
+        
+        // Evento change del checkbox
+        tieneInventarioCheckbox.addEventListener('change', toggleInventarioFields);
+        
+        // Aplicar estado inicial basado en el checkbox (ya viene con valor del servidor)
+        toggleInventarioFields();
+
+        const precioField = document.getElementById('precio');
+        const precio2Field = document.getElementById('precio2');
+        const ivaField = document.getElementById('iva');
+        const precioIVA1Field = document.getElementById('precio_iva1');
+        const precioIVA2Field = document.getElementById('precio_iva2');
+
+        function calcularIVA(precio, iva) {
+            return precio * (1 + parseFloat(iva) / 100);
+        }
+
+        function actualizarPreciosIVA() {
+            const precio = parseFloat(precioField.value) || 0;
+            const precio2 = parseFloat(precio2Field.value) || 0;
+            const iva = parseFloat(ivaField.options[ivaField.selectedIndex].text.replace('%', '')) || 0;
+
+            precioIVA1Field.value = calcularIVA(precio, iva).toFixed(2);
+            precioIVA2Field.value = precio2 ? calcularIVA(precio2, iva).toFixed(2) : 0;
+        }
+
+        precioField.addEventListener('input', actualizarPreciosIVA);
+        precio2Field.addEventListener('input', actualizarPreciosIVA);
+        ivaField.addEventListener('change', actualizarPreciosIVA);
+
+        // Calcular al cargar la página
+        actualizarPreciosIVA();
+
+        // ✅ VISTA PREVIA DE IMAGEN CON DISEÑO MEJORADO
+        const imagenInput = document.getElementById('imagen');
+        const imagenPreview = document.getElementById('imagen-preview');
+        const imagenPreviewContainer = document.getElementById('imagen-preview-container');
+        const imagenUploadLabel = document.getElementById('imagen-upload-label');
+        
+        if (imagenInput) {
+            imagenInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    // Validar tamaño (máximo 2MB)
+                    if (file.size > 2 * 1024 * 1024) {
+                        alert('⚠️ La imagen es muy grande. Máximo 2MB permitido.');
+                        this.value = '';
+                        return;
+                    }
+                    
+                    // Validar tipo de archivo
+                    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
+                    if (!allowedTypes.includes(file.type)) {
+                        alert('⚠️ Formato no permitido. Use JPG, PNG o GIF.');
+                        this.value = '';
+                        return;
+                    }
+                    
+                    // Mostrar vista previa
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        imagenPreview.src = e.target.result;
+                        imagenPreviewContainer.classList.remove('hidden');
+                        imagenUploadLabel.classList.add('hidden');
+                    };
+                    reader.readAsDataURL(file);
+                    
+                    console.log('✅ Imagen válida:', file.name, 'Tamaño:', (file.size / 1024).toFixed(2) + 'KB');
+                }
+            });
+        }
+    });
+
+    // ✅ FUNCIÓN PARA LIMPIAR IMAGEN
+    function limpiarImagen() {
+        const imagenInput = document.getElementById('imagen');
+        const imagenPreviewContainer = document.getElementById('imagen-preview-container');
+        const imagenUploadLabel = document.getElementById('imagen-upload-label');
+        
+        if (imagenInput) {
+            imagenInput.value = '';
+            imagenPreviewContainer.classList.add('hidden');
+            imagenUploadLabel.classList.remove('hidden');
+        }
+    }
+</script>
+
+{% endblock %}

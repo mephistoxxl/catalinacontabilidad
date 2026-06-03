@@ -1,0 +1,1605 @@
+{% extends "inventario/comun/base.html" %}
+{% block content %}
+
+<style>
+  /* UI Guía de Remisión — estilo compacto, igual a Emitir Factura
+     Mantiene .form-control e IDs/names para no romper JS/backend. */
+  .guia-page {
+    background: #f9fafb;
+    padding: 8px 10px 10px !important;
+  }
+  .guia-container {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 auto;
+  }
+  @media (max-width: 640px) {
+    .guia-page { padding: 8px !important; }
+    .guia-container { width: 98%; }
+  }
+
+  /* El número siguiente se muestra en el header blanco */
+  .secuencia-numero {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #111827;
+  }
+
+  /* Card principal — igual a la factura: esquinas superiores redondeadas + borde */
+  .guia-card {
+    background: #fff;
+    border-radius: 0 0 8px 8px;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.07), 0 2px 4px -1px rgba(0,0,0,0.04);
+    border: 1px solid #e5e7eb;
+    border-top: 0;
+    overflow: hidden;
+  }
+  /* Header separado encima del card (blanco, con borde inferior) */
+  .guia-page-header {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .guia-page-header .header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .guia-page-header h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #111827;
+    line-height: 1.2;
+  }
+  .guia-page-header p {
+    margin: 0;
+    font-size: 10px;
+    color: #6b7280;
+  }
+  .guia-page-header .header-icon {
+    font-size: 13px;
+    color: #059669;
+  }
+
+  /* Evita que el footer sticky tape el contenido al hacer scroll */
+  .guia-form {
+    padding-bottom: 66px;
+  }
+  @media (max-width: 640px) {
+    .guia-form {
+      padding-bottom: 132px;
+    }
+  }
+  .guia-section {
+    padding: 3px 6px;
+    border-top: 1px solid #e5e7eb;
+  }
+  .guia-section:first-child {
+    border-top: 0;
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #111827;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+  }
+  .section-title i { color: #2563eb; }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .col-12 { grid-column: span 12 / span 12; }
+  .col-6 { grid-column: span 6 / span 6; }
+  .col-4 { grid-column: span 4 / span 4; }
+  .col-3 { grid-column: span 3 / span 3; }
+  .col-2 { grid-column: span 2 / span 2; }
+  @media (max-width: 1024px) {
+    .col-6, .col-4, .col-3, .col-2 { grid-column: span 12 / span 12; }
+  }
+
+  .form-group label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 0px;
+    display: block;
+    line-height: 1.2;
+  }
+
+  .guia-form .form-control {
+    width: 100%;
+    height: 26px;
+    padding: 2px 7px;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    font-size: 11.5px;
+    background: #fff;
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  }
+
+  /* Copiado del enfoque de Factura para compactar de verdad */
+  .guia-page input[type="text"],
+  .guia-page input[type="email"],
+  .guia-page input[type="password"],
+  .guia-page input[type="number"],
+  .guia-page input[type="tel"],
+  .guia-page input[type="url"],
+  .guia-page input[type="date"],
+  .guia-page input[type="datetime-local"],
+  .guia-page select {
+    width: 100% !important;
+    padding: 2px 7px !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 4px !important;
+    font-size: 11.5px !important;
+    background-color: #ffffff !important;
+    transition: all 0.15s ease !important;
+    box-shadow: none !important;
+    height: 26px !important;
+    line-height: 1.2 !important;
+  }
+
+  .guia-page textarea {
+    width: 100% !important;
+    padding: 4px 7px !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 4px !important;
+    font-size: 11.5px !important;
+    min-height: 56px !important;
+    line-height: 1.3 !important;
+  }
+
+  .guia-page input[type="text"]:focus,
+  .guia-page input[type="email"]:focus,
+  .guia-page input[type="password"]:focus,
+  .guia-page input[type="number"]:focus,
+  .guia-page input[type="tel"]:focus,
+  .guia-page input[type="url"]:focus,
+  .guia-page input[type="date"]:focus,
+  .guia-page input[type="datetime-local"]:focus,
+  .guia-page textarea:focus,
+  .guia-page select:focus {
+    outline: none !important;
+    border-color: #60a5fa !important;
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.1) !important;
+  }
+  .guia-form .form-control:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+  }
+  .guia-form .form-control:read-only {
+    background: #f3f4f6;
+    color: #6b7280;
+  }
+
+  .input-group {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    width: 100%;
+  }
+  .input-small {
+    width: 100%;
+    min-width: 0;
+  }
+  @media (min-width: 1024px) {
+    .input-small { max-width: 120px; }
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .btn-group {
+    position: sticky;
+    bottom: 0;
+    z-index: 50;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(6px);
+    border-top: 1px solid #e5e7eb;
+    padding: 6px 10px;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  @media (max-width: 640px) {
+    .guia-header { flex-direction: column; align-items: flex-start; }
+    .btn-group { flex-direction: column; align-items: stretch; }
+  }
+
+  .btnx {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid transparent;
+    transition: all 0.15s ease-in-out;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .btnx i { font-size: 10px; }
+
+  /* Tipografía compacta SOLO para Destinatarios/Productos */
+  .dest-card {
+    font-size: 11px;
+  }
+  .dest-card label {
+    font-size: 10px;
+    margin-bottom: 2px;
+  }
+  .dest-card strong {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .dest-card .font-semibold {
+    font-size: 11px;
+  }
+  .dest-card table {
+    font-size: 10.5px;
+  }
+  .dest-card th,
+  .dest-card td {
+    line-height: 1.2;
+  }
+  .btnx:active { transform: translateY(1px); }
+  /* Botones verdes (consistente con el sistema); eliminar permanece rojo */
+  .btnx-primary { background: #059669; color: #fff; }
+  .btnx-primary:hover { background: #047857; }
+  .btnx-success { background: #059669; color: #fff; }
+  .btnx-success:hover { background: #047857; }
+  .btnx-secondary { background: #065f46; color: #fff; }
+  .btnx-secondary:hover { background: #064e3b; }
+  .btnx-danger { background: #dc2626; color: #fff; }
+  .btnx-danger:hover { background: #b91c1c; }
+  .btnx-outline { background: #fff; color: #059669; border-color: #a7f3d0; }
+  .btnx-outline:hover { background: #ecfdf5; }
+
+  /* Animaciones para notificaciones */
+  @keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+  @keyframes slideOut {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(100%); opacity: 0; }
+  }
+
+  /* Modal (reemplazo de alert/confirm nativos) */
+  .modalx-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 10000;
+  }
+  .modalx-backdrop.show { display: flex; }
+  .modalx {
+    width: min(560px, 96vw);
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+    transform: translateY(6px);
+    opacity: 0;
+    animation: modalxIn 140ms ease forwards;
+  }
+  @keyframes modalxIn {
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .modalx-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    background: #f9fafb;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .modalx-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #111827;
+  }
+  .modalx-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 12px;
+  }
+  .modalx-icon.success { background: #10b981; }
+  .modalx-icon.warning { background: #f59e0b; }
+  .modalx-icon.error { background: #ef4444; }
+  .modalx-icon.info { background: #3b82f6; }
+  .modalx-close {
+    border: 0;
+    background: transparent;
+    color: #6b7280;
+    font-size: 22px;
+    line-height: 1;
+    padding: 2px 6px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .modalx-close:hover { background: rgba(107,114,128,0.12); }
+  .modalx-body {
+    padding: 10px 12px;
+    color: #111827;
+    font-size: 12.5px;
+    line-height: 1.25;
+    max-height: min(40vh, 220px);
+    overflow: auto;
+  }
+  .modalx-body .muted { color: #6b7280; }
+  .modalx-body ul { margin: 6px 0 0 16px; }
+  .modalx-body li { margin: 2px 0; }
+  .modalx-kv {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  @media (min-width: 520px) {
+    .modalx-kv {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 14px;
+    }
+  }
+  .modalx-kv b { color: #111827; }
+  .modalx-footer {
+    padding: 10px 12px;
+    border-top: 1px solid #e5e7eb;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    background: #ffffff;
+  }
+
+  /* Botón del modal más compacto */
+  .modalx-footer .btnx {
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+</style>
+
+<div class="guia-page" style="min-height: auto; padding-top: 8px; padding-bottom: 12px;">
+  <div class="guia-container">
+    <!-- Header separado (igual a emitir factura) -->
+    <div class="guia-page-header">
+      <div class="header-left">
+        <i class="fas fa-truck header-icon"></i>
+        <div>
+          <h2>Guía de Remisión Electrónica</h2>
+          <p class="hidden sm:block">Complete los datos para generar la guía de remisión</p>
+        </div>
+      </div>
+      <div class="text-right">
+        <p class="text-xs text-gray-500">Número siguiente</p>
+        <span class="secuencia-numero" id="numero-siguiente">001-001-000000001</span>
+      </div>
+    </div>
+    <!-- Formulario -->
+    <div class="guia-card">
+
+      <form method="post" id="form-guia-remision" action="{% url 'inventario:emitir_guia_remision' %}" class="guia-form">
+      {% csrf_token %}
+      
+      <!-- Numeración -->
+      <div class="guia-section">
+        <div class="section-title">
+          <i class="fas fa-list-ol"></i> Numeración
+        </div>
+        <div class="form-row">
+          <div class="form-group col-6">
+            <label>Secuencia</label>
+            <select id="secuencia_guia" name="secuencia_guia" class="form-control" required>
+              <option value="">Seleccione...</option>
+              {% for s in secuencias_guia %}
+                <option value="{{ s.id }}">{{ s.descripcion }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group col-3">
+            <label>Serie</label>
+            <div class="input-group">
+              <input type="text" id="establecimiento" name="establecimiento" value="001" maxlength="3" readonly class="form-control input-small">
+              <input type="text" id="punto_emision" name="punto_emision" value="001" maxlength="3" readonly class="form-control input-small">
+            </div>
+          </div>
+          <div class="form-group col-3">
+            <label>Secuencial</label>
+            <input type="text" id="secuencial" name="secuencial" value="000000001" maxlength="9" readonly class="form-control">
+          </div>
+        </div>
+      </div>
+
+      <!-- Factura Relacionada (NUEVO) -->
+      <div class="guia-section">
+        <div class="section-title">
+          <i class="fas fa-file-invoice"></i> Factura Relacionada (Opcional - Solo para traslados por venta)
+        </div>
+        <div class="form-row">
+          <div class="form-group col-6">
+            <label>Seleccionar Factura Autorizada</label>
+            <select id="factura_id" name="factura_id" class="form-control" onchange="cargarDatosFactura()">
+              <option value="">Sin factura (traslado sin venta)</option>
+              {% for factura in facturas_autorizadas %}
+                <option value="{{ factura.id }}" 
+                        data-cliente-id="{{ factura.cliente.identificacion }}"
+                        data-cliente-nombre="{{ factura.cliente.razon_social }}"
+                        data-cliente-direccion="{{ factura.cliente.direccion }}"
+                        data-numero="{{ factura.establecimiento }}-{{ factura.punto_emision }}-{{ factura.secuencia }}"
+                        data-clave="{{ factura.clave_acceso }}"
+                        data-fecha="{{ factura.fecha_emision|date:'Y-m-d' }}">
+                  {{ factura.establecimiento }}-{{ factura.punto_emision }}-{{ factura.secuencia }} | {{ factura.cliente.razon_social }} | ${{ factura.monto_general }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group col-3">
+            <label>Número Factura</label>
+            <input type="text" id="factura_numero" readonly class="form-control" placeholder="Se carga automáticamente">
+          </div>
+          <div class="form-group col-3">
+            <label>Clave Acceso Factura</label>
+            <input type="text" id="factura_clave" readonly class="form-control" placeholder="Se carga automáticamente">
+          </div>
+        </div>
+      </div>
+
+      <!-- Transportista y Transporte -->
+      <div class="guia-section">
+        <div class="section-title">
+          <i class="fas fa-truck"></i> Datos de Transporte
+        </div>
+        <div class="form-row">
+          <div class="form-group col-4">
+            <label>Cédula/RUC Transportista *</label>
+            <div class="input-group">
+              <input type="text" id="transportista_ruc" name="transportista_ruc" maxlength="13" placeholder="Ej: 1234567890" class="form-control" required>
+              <button type="button" class="btnx btnx-outline" onclick="buscarTransportista(this)" title="Buscar datos del transportista">
+                <i class="fas fa-search"></i>
+                <span class="hidden sm:inline">Buscar</span>
+              </button>
+            </div>
+          </div>
+          <div class="form-group col-4">
+            <label>Tipo Identificación *</label>
+            <select id="tipo_identificacion_transportista" name="tipo_identificacion_transportista" class="form-control" required>
+              <option value="" selected>Seleccione...</option>
+              <option value="05">Cédula</option>
+              <option value="04">RUC</option>
+              <option value="06">Pasaporte</option>
+              <option value="08">Identificación del exterior</option>
+            </select>
+          </div>
+          <div class="form-group col-4">
+            <label>Nombre Transportista</label>
+            <input type="text" id="transportista_nombre" name="transportista_nombre" placeholder="Nombre" class="form-control">
+          </div>
+          <div class="form-group col-3">
+            <label>Placa Vehículo *</label>
+            <input type="text" id="placa" name="placa" maxlength="10" minlength="1" placeholder="PXA-1234" class="form-control" required onblur="this.value = (this.value || '').trim().toUpperCase();">
+          </div>
+          <div class="form-group col-3">
+            <label>Fecha Salida *</label>
+            <input type="date" id="fecha_inicio_traslado" name="fecha_inicio_traslado" class="form-control" required value="{{ fecha_hoy }}">
+          </div>
+          <div class="form-group col-3">
+            <label>Fecha Llegada *</label>
+            <input type="date" id="fecha_fin_traslado" name="fecha_fin_traslado" class="form-control" required value="{{ fecha_hoy }}">
+          </div>
+        </div>
+        <div class="form-row" style="margin-top: 4px;">
+          <div class="form-group col-4">
+            <label>Dirección Partida *</label>
+            <input type="text" id="direccion_partida" name="direccion_partida" placeholder="Desde donde parte" class="form-control" required>
+          </div>
+          <div class="form-group col-4">
+            <label>Dirección Llegada *</label>
+            <input type="text" id="direccion_destino" name="direccion_destino" placeholder="Donde llega" class="form-control" required>
+          </div>
+          <div class="form-group col-4">
+            <label>Dirección Establecimiento</label>
+            <input type="text" id="dir_establecimiento" name="dir_establecimiento" placeholder="Dirección del establecimiento emisor" class="form-control">
+          </div>
+        </div>
+        <div class="form-row" style="margin-top: 4px;">
+          <div class="form-group col-4">
+            <label>RISE</label>
+            <input type="text" id="rise" name="rise" maxlength="40" placeholder="Régimen RISE (si aplica)" class="form-control">
+          </div>
+          <div class="form-group col-4">
+            <label>Obligado Contabilidad</label>
+            <select id="obligado_contabilidad" name="obligado_contabilidad" class="form-control">
+              <option value="" selected>N/A</option>
+              <option value="SI">SI</option>
+              <option value="NO">NO</option>
+            </select>
+          </div>
+          <div class="form-group col-4">
+            <label>Contribuyente Especial</label>
+            <input type="text" id="contribuyente_especial" name="contribuyente_especial" maxlength="13" placeholder="Nº Resolución" class="form-control">
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla de Destinatarios -->
+      <div class="guia-section">
+        <div class="section-title">
+          <i class="fas fa-users"></i> Destinatarios
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
+          <button type="button" class="btnx btnx-primary" onclick="agregarDestinatario()">
+            <i class="fas fa-plus"></i> Agregar destinatario
+          </button>
+          <div class="text-xs text-gray-600">Agrega uno o varios destinatarios y sus productos.</div>
+        </div>
+        <div class="table-wrap">
+          <table class="min-w-full">
+            <tbody id="tabla-destinatarios">
+              <!-- Filas expandibles con destinatarios y productos -->
+            </tbody>
+          </table>
+        </div>
+        <div class="mt-2 form-row">
+          <div class="form-group col-6">
+            <label for="correo_envio">Correo</label>
+            <input type="email" id="correo_envio" name="correo_envio" placeholder="correo@ejemplo.com" class="form-control">
+          </div>
+        </div>
+      </div>
+
+      <!-- Información Adicional -->
+      <div class="guia-section">
+        <div class="section-title">
+          <i class="fas fa-info-circle"></i> Información adicional
+        </div>
+        <div class="form-row">
+          <div class="form-group col-6">
+            <label for="clave_acceso">Clave Acceso</label>
+            <input type="text" id="clave_acceso" name="clave_acceso" maxlength="49" placeholder="Auto-generada" class="form-control" readonly>
+          </div>
+          <div class="form-group col-6">
+            <label for="informacion_adicional">Info Adicional</label>
+            <input type="text" id="informacion_adicional" name="informacion_adicional" placeholder="Info adicional" class="form-control">
+          </div>
+          <div class="form-group col-12">
+            <label for="ruta">Ruta</label>
+            <input type="text" id="ruta" name="ruta" placeholder="Ruta" class="form-control">
+          </div>
+        </div>
+      </div>
+
+      <!-- Botones -->
+      <div class="btn-group">
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button type="button" class="btnx btnx-danger" onclick="eliminarGuia()">
+            <i class="fas fa-trash"></i> Eliminar
+          </button>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button type="submit" class="btnx btnx-success">
+            <i class="fas fa-paper-plane"></i> Emitir guía de remisión
+          </button>
+        </div>
+      </div>
+
+    </form>
+  </div>
+</div>
+
+<!-- Modal reutilizable (reemplaza alert nativo) -->
+<div id="modalx-backdrop" class="modalx-backdrop" aria-hidden="true">
+  <div class="modalx" role="dialog" aria-modal="true" aria-labelledby="modalx-title" tabindex="-1">
+    <div class="modalx-header">
+      <div class="modalx-title" id="modalx-title">
+        <span id="modalx-icon" class="modalx-icon info"><i class="fas fa-info"></i></span>
+        <span id="modalx-title-text">Mensaje</span>
+      </div>
+      <button type="button" class="modalx-close" id="modalx-close" aria-label="Cerrar">×</button>
+    </div>
+    <div class="modalx-body" id="modalx-body"></div>
+    <div class="modalx-footer">
+      <button type="button" class="btnx btnx-primary" id="modalx-ok">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function tagToVariant(tags) {
+  const t = String(tags || '').toLowerCase();
+  if (t.includes('error') || t.includes('danger')) return 'error';
+  if (t.includes('warning')) return 'warning';
+  if (t.includes('success')) return 'success';
+  return 'info';
+}
+
+const ModalX = (() => {
+  const backdrop = document.getElementById('modalx-backdrop');
+  const titleText = document.getElementById('modalx-title-text');
+  const body = document.getElementById('modalx-body');
+  const ok = document.getElementById('modalx-ok');
+  const closeBtn = document.getElementById('modalx-close');
+  const icon = document.getElementById('modalx-icon');
+
+  function setVariant(variant) {
+    const v = (variant || 'info').toLowerCase();
+    icon.classList.remove('success', 'warning', 'error', 'info');
+    icon.classList.add(v);
+    const iconHtml = {
+      success: '<i class="fas fa-check"></i>',
+      warning: '<i class="fas fa-exclamation"></i>',
+      error: '<i class="fas fa-times"></i>',
+      info: '<i class="fas fa-info"></i>'
+    };
+    icon.innerHTML = iconHtml[v] || iconHtml.info;
+  }
+
+  function open({ title, html, variant, okText } = {}) {
+    titleText.textContent = title || 'Mensaje';
+    setVariant(variant);
+    body.innerHTML = html || '';
+    ok.textContent = okText || 'Aceptar';
+    backdrop.classList.add('show');
+    backdrop.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    ok.focus();
+  }
+
+  function close() {
+    backdrop.classList.remove('show');
+    backdrop.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  }
+
+  ok.addEventListener('click', close);
+  closeBtn.addEventListener('click', close);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) close();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && backdrop.classList.contains('show')) close();
+  });
+
+  return { open, close };
+})();
+
+// ------------------------
+// Validación + borrador local (anti-pérdida)
+// ------------------------
+const GuiaDraft = (() => {
+  const draftKey = `guiaRemisionDraft:v1:${location.pathname}`;
+  let saveTimer = null;
+
+  function getForm() {
+    return document.getElementById('form-guia-remision');
+  }
+
+  function extractEntries(form) {
+    const entries = [];
+    const elements = Array.from(form.elements || []);
+    for (const el of elements) {
+      if (!el || !el.name) continue;
+      if (el.name === 'csrfmiddlewaretoken') continue;
+      if (el.disabled) continue;
+
+      const tag = (el.tagName || '').toLowerCase();
+      const type = (el.type || '').toLowerCase();
+
+      if (type === 'checkbox') {
+        entries.push([el.name, el.checked ? (el.value || 'on') : '']);
+        continue;
+      }
+      if (type === 'radio') {
+        if (el.checked) entries.push([el.name, el.value]);
+        continue;
+      }
+      if (tag === 'select' && el.multiple) {
+        for (const opt of Array.from(el.options || [])) {
+          if (opt.selected) entries.push([el.name, opt.value]);
+        }
+        continue;
+      }
+      entries.push([el.name, el.value ?? '']);
+    }
+    return entries;
+  }
+
+  function saveNow() {
+    const form = getForm();
+    if (!form) return;
+    const payload = { at: Date.now(), entries: extractEntries(form) };
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(payload));
+    } catch (_) {
+      // Si el storage está lleno/bloqueado, no rompemos el flujo.
+    }
+  }
+
+  function scheduleSave() {
+    if (saveTimer) window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(saveNow, 450);
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function parseStructure(entries) {
+    // Detecta cuántos destinatarios/productos hay para recrear inputs dinámicos.
+    const destProducts = {};
+    let maxDest = 0;
+    for (const [name] of entries) {
+      const mDest = name.match(/^destinatarios\[(\d+)\]/);
+      if (!mDest) continue;
+      const d = Number(mDest[1] || 0);
+      if (!Number.isFinite(d) || d <= 0) continue;
+      maxDest = Math.max(maxDest, d);
+
+      const mProd = name.match(/^destinatarios\[(\d+)\]\[productos\]\[(\d+)\]/);
+      if (mProd) {
+        const p = Number(mProd[2] || 0);
+        if (!destProducts[d]) destProducts[d] = 0;
+        if (Number.isFinite(p) && p > 0) destProducts[d] = Math.max(destProducts[d], p);
+      }
+    }
+    return { maxDest, destProducts };
+  }
+
+  function restore() {
+    const form = getForm();
+    const draft = load();
+    if (!form || !draft || !Array.isArray(draft.entries)) return false;
+
+    // Si ya hay datos (por ejemplo, porque se cargó desde factura), no sobreescribir.
+    const tbody = document.getElementById('tabla-destinatarios');
+    const hasDest = tbody && tbody.children && tbody.children.length > 0;
+    const placa = document.getElementById('placa');
+    const hasBasic = placa && String(placa.value || '').trim().length > 0;
+    if (hasDest || hasBasic) return false;
+
+    const { maxDest, destProducts } = parseStructure(draft.entries);
+    // Recrear destinatarios/productos dinámicos si aplica
+    if (maxDest > 0) {
+      for (let i = 1; i <= maxDest; i++) {
+        agregarDestinatario();
+        const needProds = destProducts[i] || 0;
+        for (let p = 1; p < needProds; p++) {
+          agregarProducto(i);
+        }
+      }
+    }
+
+    // Campos de transportista que NO deben restaurarse automáticamente
+    // para evitar reutilizar datos al crear una nueva guía.
+    const transportistaNoRestaurar = new Set([
+      'transportista_ruc',
+      'transportista_nombre',
+      'tipo_identificacion_transportista',
+      'placa',
+      'rise',
+      'obligado_contabilidad',
+      'contribuyente_especial',
+      'dir_establecimiento',
+    ]);
+
+    // Aplicar valores
+    for (const [name, value] of draft.entries) {
+      if (transportistaNoRestaurar.has(name)) continue;
+      const el = form.querySelector(`[name="${CSS.escape(name)}"]`);
+      if (!el) continue;
+      const type = (el.type || '').toLowerCase();
+      if (type === 'checkbox') {
+        el.checked = Boolean(value);
+      } else if (type === 'radio') {
+        const radio = form.querySelector(`[name="${CSS.escape(name)}"][value="${CSS.escape(value)}"]`);
+        if (radio) radio.checked = true;
+      } else {
+        el.value = value;
+      }
+    }
+
+    return true;
+  }
+
+  function bindAutosave() {
+    const form = getForm();
+    if (!form) return;
+    form.addEventListener('input', scheduleSave, true);
+    form.addEventListener('change', scheduleSave, true);
+  }
+
+  return { saveNow, scheduleSave, restore, bindAutosave };
+})();
+
+function validarFormularioGuia({ showModal = true } = {}) {
+  const form = document.getElementById('form-guia-remision');
+  if (!form) return true;
+
+  // Limpia marcas previas
+  form.querySelectorAll('[data-invalid="1"]').forEach((el) => {
+    el.removeAttribute('data-invalid');
+    el.style.borderColor = '';
+    el.style.boxShadow = '';
+  });
+
+  const required = Array.from(form.querySelectorAll('[required]'));
+  const missing = [];
+  let firstInvalid = null;
+
+  for (const el of required) {
+    if (!el || el.disabled) continue;
+    const tag = (el.tagName || '').toLowerCase();
+    const type = (el.type || '').toLowerCase();
+
+    let ok = true;
+    if (type === 'checkbox') ok = el.checked;
+    else if (tag === 'select') ok = String(el.value || '').trim().length > 0;
+    else ok = String(el.value || '').trim().length > 0;
+
+    if (!ok) {
+      if (!firstInvalid) firstInvalid = el;
+      el.setAttribute('data-invalid', '1');
+      el.style.borderColor = '#ef4444';
+      el.style.boxShadow = '0 0 0 2px rgba(239,68,68,0.12)';
+
+      // Intentar sacar un label humano
+      let labelText = '';
+      const group = el.closest('.form-group') || el.closest('td') || el.parentElement;
+      if (group) {
+        const lab = group.querySelector('label');
+        if (lab) labelText = (lab.textContent || '').trim();
+      }
+      if (!labelText) labelText = (el.getAttribute('aria-label') || el.name || el.id || 'Campo requerido');
+      missing.push(labelText.replace('*', '').trim());
+    }
+  }
+
+  if (missing.length > 0) {
+    GuiaDraft.saveNow();
+    if (showModal) {
+      ModalX.open({
+        title: 'Faltan campos obligatorios',
+        variant: 'error',
+        html: `<div>Completa los campos obligatorios antes de continuar:</div><ul>${missing.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul>`
+      });
+    }
+    if (firstInvalid && typeof firstInvalid.scrollIntoView === 'function') {
+      firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      firstInvalid.focus();
+    }
+    return false;
+  }
+
+  return true;
+}
+
+// Función para cargar datos desde una factura seleccionada
+function cargarDatosFactura() {
+  // Token para evitar que respuestas viejas pisen una selección nueva
+  window.__facturaLoadToken = (window.__facturaLoadToken || 0) + 1;
+  const myToken = window.__facturaLoadToken;
+
+  const selectFactura = document.getElementById('factura_id');
+  const facturaNumero = document.getElementById('factura_numero');
+  const facturaClave = document.getElementById('factura_clave');
+  
+  if (!selectFactura.value) {
+    // No hay factura seleccionada, limpiar campos
+    facturaNumero.value = '';
+    facturaClave.value = '';
+
+    // También limpiar datos auto-cargados (destinatarios/productos) para que no quede “pegado”
+    try {
+      const tbody = document.getElementById('tabla-destinatarios');
+      if (tbody) tbody.innerHTML = '';
+      contadorDestinatarios = 0;
+      contadorProductos = {};
+      agregarDestinatario();
+    } catch (_) {}
+
+    return;
+  }
+  
+  const option = selectFactura.options[selectFactura.selectedIndex];
+  const facturaId = selectFactura.value;
+  const numero = option.getAttribute('data-numero');
+  const clave = option.getAttribute('data-clave');
+  const clienteId = option.getAttribute('data-cliente-id');
+  const clienteNombre = option.getAttribute('data-cliente-nombre');
+  const clienteDireccion = option.getAttribute('data-cliente-direccion');
+  const fecha = option.getAttribute('data-fecha');
+  
+  // Actualizar campos de factura
+  facturaNumero.value = numero;
+  facturaClave.value = clave;
+  
+  // Ahora buscar los productos de la factura via AJAX
+  // Bloquear el select mientras carga para evitar cambios rápidos
+  selectFactura.disabled = true;
+  fetch(`/inventario/obtener_datos_factura/${facturaId}/`)
+    .then(r => r.json())
+    .then(data => {
+      // Si el usuario ya cambió de factura mientras esto cargaba, ignorar
+      if (myToken !== window.__facturaLoadToken) return;
+
+      selectFactura.disabled = false;
+      if (data.success) {
+        console.log('Datos de factura:', data);
+        
+        // Limpiar destinatarios existentes
+        const tbody = document.getElementById('tabla-destinatarios');
+        tbody.innerHTML = '';
+        contadorDestinatarios = 0;
+        contadorProductos = {};
+        
+        // Crear UN destinatario automáticamente con los datos del cliente
+        agregarDestinatario();
+        
+        // Esperar a que el DOM se actualice antes de llenar datos
+        setTimeout(() => {
+          // Llenar los datos del cliente en el primer destinatario
+          const primerDestinatario = tbody.querySelector('tr[data-destinatario-id="1"]');
+          if (primerDestinatario) {
+            primerDestinatario.querySelector('input[name="destinatarios[1][ruc]"]').value = clienteId;
+            primerDestinatario.querySelector('input[name="destinatarios[1][nombre]"]').value = clienteNombre;
+            primerDestinatario.querySelector('input[name="destinatarios[1][direccion]"]').value = clienteDireccion;
+            primerDestinatario.querySelector('select[name="destinatarios[1][motivo]"]').value = '01'; // Venta
+            
+            // Llenar documento sustento (factura)
+            primerDestinatario.querySelector('input[name="destinatarios[1][cod_doc_sustento]"]').value = '01'; // Factura
+            primerDestinatario.querySelector('input[name="destinatarios[1][num_doc_sustento]"]').value = numero;
+            primerDestinatario.querySelector('input[name="destinatarios[1][num_aut_doc_sustento]"]').value = clave;
+            primerDestinatario.querySelector('input[name="destinatarios[1][fecha_emision_doc_sustento]"]').value = fecha;
+            
+            // Agregar productos de la factura
+            if (data.productos && data.productos.length > 0) {
+              console.log('📦 Cargando productos:', data.productos);
+              const tablaProductos = document.querySelector('#tabla-productos-1');
+              console.log('📋 Tabla encontrada:', tablaProductos);
+              if (!tablaProductos) {
+                console.error('No se encontró la tabla de productos para el destinatario');
+                ModalX.open({
+                  title: 'Datos cargados (con advertencia)',
+                  variant: 'warning',
+                  html: '<div><b>Se cargaron los datos de la factura</b>, pero hubo un problema con la tabla de productos.</div><div class="muted" style="margin-top:6px;">Por favor, agrega los productos manualmente.</div>'
+                });
+                return;
+              }
+              tablaProductos.innerHTML = ''; // Limpiar productos existentes
+              // Resetear el contador para que “Agregar producto” no choque con índices existentes
+              contadorProductos[1] = 0;
+            
+              data.productos.forEach((prod, idx) => {
+                const productoIdx = idx + 1; // Índice empieza en 1
+                console.log(`  → Producto ${productoIdx}:`, prod);
+                const rowProd = document.createElement('tr');
+                rowProd.innerHTML = `
+                  <td class="p-1 border border-gray-200">
+                    <input type="text" 
+                           name="destinatarios[1][productos][${productoIdx}][codigo]" 
+                           value="${escapeHtml(prod.codigo)}" 
+                           class="form-control" 
+                           required>
+                  </td>
+                  <td class="p-1 border border-gray-200">
+                    <input type="text" 
+                           name="destinatarios[1][productos][${productoIdx}][descripcion]" 
+                           value="${escapeHtml(prod.descripcion)}" 
+                           class="form-control" 
+                           required>
+                  </td>
+                  <td class="p-1 border border-gray-200">
+                    <input type="number" 
+                           name="destinatarios[1][productos][${productoIdx}][cantidad]" 
+                           value="${escapeHtml(prod.cantidad)}" 
+                           step="0.01" 
+                           class="form-control" 
+                           required>
+                  </td>
+                  <td class="p-1 border border-gray-200 text-center">
+                    <button type="button" class="btnx btnx-danger" onclick="eliminarProducto(this)" style="padding: 4px 8px; border-radius: 8px;">
+                      <i class="fas fa-trash"></i>
+                    </button>
+                  </td>
+                `;
+                tablaProductos.appendChild(rowProd);
+              });
+
+              contadorProductos[1] = (data.productos || []).length;
+            
+            ModalX.open({
+              title: 'Datos cargados desde factura',
+              variant: 'success',
+              html: `
+                <div><b>Factura:</b> ${escapeHtml(numero)} &nbsp;·&nbsp; <b>Productos:</b> ${escapeHtml(data.productos.length)}</div>
+                <div class="muted"><b>Cliente:</b> ${escapeHtml(clienteNombre)}</div>
+              `
+            });
+          }
+        }
+        }, 100); // Esperar 100ms para que el DOM se actualice
+      } else {
+        ModalX.open({
+          title: 'No se pudo cargar la factura',
+          variant: 'error',
+          html: `<div>${escapeHtml(data.message || 'Error desconocido')}</div>`
+        });
+      }
+    })
+    .catch(err => {
+      console.error('Error:', err);
+      try { if (myToken === window.__facturaLoadToken) selectFactura.disabled = false; } catch (_) {}
+      ModalX.open({
+        title: 'Error al cargar datos de factura',
+        variant: 'error',
+        html: `<div>${escapeHtml(err.message || String(err))}</div>`
+      });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  // Restaurar borrador SOLO si venimos de un submit reciente (evita “precargar” al entrar normal)
+  try {
+    const pendingAtRaw = sessionStorage.getItem('guiaRemision:pendingRestoreAt');
+    const pendingAt = pendingAtRaw ? Number(pendingAtRaw) : 0;
+    const withinWindow = Number.isFinite(pendingAt) && pendingAt > 0 && (Date.now() - pendingAt) <= (2 * 60 * 1000);
+    if (withinWindow) {
+      GuiaDraft.restore();
+    }
+    // Consumir la marca (así no restaura días después)
+    sessionStorage.removeItem('guiaRemision:pendingRestoreAt');
+  } catch (_) {}
+
+  GuiaDraft.bindAutosave();
+
+  // Validación centralizada para Guardar/Emitir
+  const form = document.getElementById('form-guia-remision');
+  if (form) {
+    form.addEventListener('submit', (e) => {
+      if (!validarFormularioGuia({ showModal: true })) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      // Guardar borrador antes de enviar por si el servidor responde con error
+      GuiaDraft.saveNow();
+
+      // Marcar que si regresamos a esta pantalla pronto, restauremos el borrador
+      try {
+        sessionStorage.setItem('guiaRemision:pendingRestoreAt', String(Date.now()));
+      } catch (_) {}
+
+      // Feedback visual: evitar doble click y mostrar que se está procesando
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.dataset.originalHtml = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Procesando…';
+      }
+    });
+  }
+
+  // Verificar si viene factura_id en la URL
+  const urlParams = new URLSearchParams(window.location.search);
+  const facturaIdParam = urlParams.get('factura_id');
+  
+  if (facturaIdParam) {
+    // Seleccionar la factura automáticamente
+    const selectFactura = document.getElementById('factura_id');
+    if (selectFactura) {
+      selectFactura.value = facturaIdParam;
+      // Cargar datos automáticamente
+      cargarDatosFactura();
+    }
+  }
+  
+  const selectSec = document.getElementById('secuencia_guia');
+  const est = document.getElementById('establecimiento');
+  const pemi = document.getElementById('punto_emision');
+  const sec = document.getElementById('secuencial');
+  const lblNumero = document.getElementById('numero-siguiente');
+  
+  if (selectSec) {
+    selectSec.addEventListener('change', function() {
+      const id = this.value;
+      console.log('Secuencia seleccionada:', id);
+      
+      if (!id) {
+        est.value = '001';
+        pemi.value = '001';
+        sec.value = '000000001';
+        lblNumero.textContent = '001-001-000000001';
+        return;
+      }
+      
+      const url = `/inventario/obtener_datos_secuencia/${id}/`;
+      console.log('Fetching URL:', url);
+      
+      fetch(url)
+        .then(r => {
+          console.log('Response status:', r.status);
+          if (!r.ok) {
+            throw new Error(`HTTP ${r.status}: ${r.statusText}`);
+          }
+          return r.json();
+        })
+        .then(data => {
+          console.log('Data recibida:', data);
+          if (data.success) {
+            est.value = data.data.establecimiento || '001';
+            pemi.value = data.data.punto_emision || '001';
+            sec.value = data.data.secuencial || '000000001';
+            if (lblNumero) lblNumero.textContent = `${est.value}-${pemi.value}-${sec.value}`;
+            console.log('Campos actualizados:', {est: est.value, pemi: pemi.value, sec: sec.value});
+          } else {
+            console.error('Error en respuesta:', data.message);
+            alert('Error: ' + data.message);
+          }
+        })
+        .catch(err => {
+          console.error('Error en fetch:', err);
+          alert('Error al obtener datos de secuencia: ' + err.message);
+        });
+    });
+
+    // Si ya hay una secuencia seleccionada (por borrador/precarga), refrescar el número al cargar.
+    try {
+      if (selectSec.value) {
+        selectSec.dispatchEvent(new Event('change'));
+      }
+    } catch (_) {}
+  } else {
+    console.error('No se encontró el elemento secuencia_guia');
+  }
+});
+
+// Los mensajes Django los muestra el sistema base.html (un solo aviso)
+
+let contadorDestinatarios = 0;
+
+function agregarDestinatario() {
+  const tbody = document.getElementById('tabla-destinatarios');
+  contadorDestinatarios++;
+  
+  const row = document.createElement('tr');
+  row.setAttribute('data-destinatario-id', contadorDestinatarios);
+  row.innerHTML = `
+    <td colspan="6" class="p-1 sm:p-2">
+      <div class="dest-card bg-white border border-blue-200 rounded-lg p-2 sm:p-3 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <div class="h-7 w-7 rounded-md bg-blue-50 flex items-center justify-center">
+              <i class="fas fa-user text-blue-600"></i>
+            </div>
+            <strong class="text-gray-900">Destinatario #${contadorDestinatarios}</strong>
+          </div>
+          <button type="button" class="btnx btnx-danger" onclick="eliminarDestinatario(this)">
+            <i class="fas fa-trash"></i> Eliminar
+          </button>
+        </div>
+
+        <!-- Datos del destinatario -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+          <div>
+            <label>RUC/Cédula *</label>
+            <div class="flex gap-2">
+              <input type="text" name="destinatarios[${contadorDestinatarios}][ruc]" class="form-control destinatario-ruc" placeholder="RUC" maxlength="13" required>
+              <button type="button" class="btnx btnx-outline" onclick="buscarDestinatario(this)" title="Buscar">
+                <i class="fas fa-search"></i>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label>Nombre/Razón Social *</label>
+            <input type="text" name="destinatarios[${contadorDestinatarios}][nombre]" class="form-control destinatario-nombre" placeholder="Nombre" required>
+          </div>
+          <div>
+            <label>Dirección *</label>
+            <input type="text" name="destinatarios[${contadorDestinatarios}][direccion]" class="form-control destinatario-direccion" placeholder="Dirección" required>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2">
+          <div>
+            <label>Motivo Traslado *</label>
+            <select name="destinatarios[${contadorDestinatarios}][motivo]" class="form-control" required>
+              <option value="">Seleccione...</option>
+              <option value="01">Venta</option>
+              <option value="02">Transformación</option>
+              <option value="03">Consignación</option>
+              <option value="04">Devolución</option>
+              <option value="05">Otros</option>
+            </select>
+          </div>
+          <div>
+            <label>Doc. Aduanero</label>
+            <input type="text" name="destinatarios[${contadorDestinatarios}][documento]" class="form-control" placeholder="Documento">
+          </div>
+          <div>
+            <label>Cod. Estab. Destino</label>
+            <input type="text" name="destinatarios[${contadorDestinatarios}][cod_estab]" class="form-control" placeholder="001" maxlength="3" value="001">
+          </div>
+        </div>
+
+        <!-- Campos ocultos para documento sustento (factura) -->
+        <input type="hidden" name="destinatarios[${contadorDestinatarios}][cod_doc_sustento]" value="">
+        <input type="hidden" name="destinatarios[${contadorDestinatarios}][num_doc_sustento]" value="">
+        <input type="hidden" name="destinatarios[${contadorDestinatarios}][num_aut_doc_sustento]" value="">
+        <input type="hidden" name="destinatarios[${contadorDestinatarios}][fecha_emision_doc_sustento]" value="">
+
+        <!-- Tabla de productos del destinatario -->
+        <div class="mt-3 pt-3 border-t border-gray-200">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+            <div class="font-semibold text-gray-900">Productos a transportar</div>
+            <button type="button" class="btnx btnx-primary" onclick="agregarProducto(${contadorDestinatarios})">
+              <i class="fas fa-plus"></i> Agregar producto
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table class="min-w-full text-xs">
+              <thead>
+                <tr class="bg-gray-50">
+                  <th class="p-1 border border-gray-200 text-left w-40">Código</th>
+                  <th class="p-1 border border-gray-200 text-left">Descripción</th>
+                  <th class="p-1 border border-gray-200 text-left w-32">Cantidad</th>
+                  <th class="p-1 border border-gray-200 text-center w-20">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-productos-${contadorDestinatarios}">
+                <!-- Productos dinámicos -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </td>
+  `;
+  tbody.appendChild(row);
+  
+  // Agregar automáticamente un producto vacío
+  agregarProducto(contadorDestinatarios);
+}
+
+// Función para agregar producto a un destinatario
+let contadorProductos = {};
+
+function agregarProducto(destinatarioId) {
+  if (!contadorProductos[destinatarioId]) {
+    contadorProductos[destinatarioId] = 0;
+  }
+  contadorProductos[destinatarioId]++;
+  
+  const tbody = document.getElementById(`tabla-productos-${destinatarioId}`);
+  const productoId = contadorProductos[destinatarioId];
+  
+  const row = document.createElement('tr');
+  row.innerHTML = `
+    <td class="p-1 border border-gray-200">
+      <input type="text" 
+             name="destinatarios[${destinatarioId}][productos][${productoId}][codigo]" 
+             class="form-control" 
+             placeholder="PROD001" 
+             maxlength="25" 
+             required 
+             >
+    </td>
+    <td class="p-1 border border-gray-200">
+      <input type="text" 
+             name="destinatarios[${destinatarioId}][productos][${productoId}][descripcion]" 
+             class="form-control" 
+             placeholder="Descripción del producto" 
+             maxlength="300" 
+             required 
+             >
+    </td>
+    <td class="p-1 border border-gray-200">
+      <input type="number" 
+             name="destinatarios[${destinatarioId}][productos][${productoId}][cantidad]" 
+             class="form-control" 
+             placeholder="1.000000" 
+             step="0.000001" 
+             min="0.000001" 
+             required 
+             >
+    </td>
+    <td class="p-1 border border-gray-200 text-center">
+      <button type="button" class="btnx btnx-danger" onclick="eliminarProducto(this)" style="padding: 4px 8px; border-radius: 8px;">
+        <i class="fas fa-trash"></i>
+      </button>
+    </td>
+  `;
+  tbody.appendChild(row);
+}
+
+function eliminarProducto(btn) {
+  btn.closest('tr').remove();
+}
+
+function eliminarDestinatario(btn) {
+  if (confirm('¿Eliminar este destinatario?')) {
+    btn.closest('tr').remove();
+  }
+}
+
+function eliminarGuia() { if (confirm('¿Eliminar esta guía?')) alert('Función en desarrollo'); }
+
+// Función para buscar transportista por RUC/Cédula
+function buscarTransportista(btnParam) {
+  const rucInput = document.getElementById('transportista_ruc');
+  const nombreInput = document.getElementById('transportista_nombre');
+  const tipoIdInput = document.getElementById('tipo_identificacion_transportista');
+  const dirEstabInput = document.getElementById('dir_establecimiento');
+  const riseInput = document.getElementById('rise');
+  const obligadoContInput = document.getElementById('obligado_contabilidad');
+  const ruc = rucInput.value.trim();
+  
+  if (!ruc) {
+    alert('Por favor ingrese un RUC o cédula para buscar');
+    rucInput.focus();
+    return;
+  }
+  
+  // Validar longitud (10 para cédula, 13 para RUC)
+  if (ruc.length !== 10 && ruc.length !== 13) {
+    alert('El RUC debe tener 13 dígitos o la cédula 10 dígitos');
+    rucInput.focus();
+    return;
+  }
+
+  // Cache local (misma pestaña): evita consumir el API repetidamente
+  const cached = obtenerTransportistaDeCache(ruc);
+  if (cached) {
+    nombreInput.value = cached.nombre || '';
+    if (cached.tipo_identificacion && tipoIdInput) tipoIdInput.value = cached.tipo_identificacion;
+    if (cached.direccion && dirEstabInput) dirEstabInput.value = cached.direccion;
+    if (cached.rise && riseInput) riseInput.value = cached.rise;
+    if (cached.obligado_contabilidad && obligadoContInput) obligadoContInput.value = cached.obligado_contabilidad;
+    mostrarNotificacion('✓ Transportista cargado desde cache', 'success');
+    return;
+  }
+  
+  // Deshabilitar botón mientras se consulta
+  const btnBuscar = btnParam || (typeof event !== 'undefined' ? (event.currentTarget || event.target) : null);
+  const btnEl = btnBuscar && btnBuscar.closest ? (btnBuscar.closest('button') || btnBuscar) : btnBuscar;
+  const iconoOriginal = btnEl ? btnEl.innerHTML : null;
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+  }
+  
+  // Consultar API específica para transportistas
+  fetch(`/inventario/api/buscar-transportista/?q=${ruc}`)
+    .then(response => response.json())
+    .then(data => {
+      if (data.error) {
+        alert(`Error: ${data.message || 'No se encontró información para este RUC/Cédula'}`);
+        nombreInput.value = '';
+      } else {
+        // Rellenar campos básicos
+        const nombre = data.razon_social || data.nombre_comercial || '';
+        nombreInput.value = nombre;
+        
+        // Rellenar tipo de identificación automáticamente
+        if (data.tipo_identificacion) {
+          tipoIdInput.value = data.tipo_identificacion;
+        }
+        
+        // Rellenar dirección del establecimiento
+        if (data.direccion && dirEstabInput) {
+          dirEstabInput.value = data.direccion;
+        }
+        
+        // Rellenar RISE si aplica
+        if (data.rise && riseInput) {
+          riseInput.value = data.rise;
+        }
+        
+        // Rellenar obligado contabilidad
+        if (data.obligado_contabilidad && obligadoContInput) {
+          obligadoContInput.value = data.obligado_contabilidad;
+        }
+        
+        // Guardar transportista en el sistema (si no existe)
+        guardarTransportistaEnSistema(
+          ruc,
+          nombre,
+          data.direccion || '',
+          data.telefono || '',
+          data.email || '',
+          data.tipo_identificacion || '',
+          data.rise || '',
+          data.obligado_contabilidad || ''
+        );
+        
+        // Mensaje de éxito
+        const tipoDoc = ruc.length === 13 ? 'RUC' : 'Cédula';
+        console.log(`${tipoDoc} consultado exitosamente:`, data);
+        
+        // Mostrar notificación visual
+        mostrarNotificacion('✓ Datos del transportista cargados correctamente', 'success');
+      }
+    })
+    .catch(error => {
+      console.error('Error al consultar:', error);
+      alert('Error al consultar el RUC/Cédula. Por favor intente nuevamente.');
+      nombreInput.value = '';
+    })
+    .finally(() => {
+      // Restaurar botón
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = iconoOriginal;
+      }
+    });
+}
+
+// Función auxiliar para guardar transportista en el sistema
+function guardarTransportistaEnSistema(ruc, nombre, direccion, telefono, email, tipo_identificacion, rise, obligado_contabilidad) {
+  // Esta función guarda el transportista para uso futuro
+  // Se enviará al backend cuando se guarde la guía
+  const transportista = {
+    ruc_cedula: ruc,
+    nombre: nombre,
+    direccion: direccion || '',
+    telefono: telefono || '',
+    email: email || '',
+    tipo_identificacion: tipo_identificacion || '',
+    rise: rise || '',
+    obligado_contabilidad: obligado_contabilidad || ''
+  };
+  
+  // Guardar en sessionStorage para reutilizar
+  sessionStorage.setItem(`transportista_${ruc}`, JSON.stringify(transportista));
+}
+
+function obtenerTransportistaDeCache(ruc) {
+  try {
+    const raw = sessionStorage.getItem(`transportista_${ruc}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Función auxiliar para mostrar notificaciones
+function mostrarNotificacion(mensaje, tipo) {
+  // Crear elemento de notificación
+  const notif = document.createElement('div');
+  notif.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 12px 20px;
+    background: ${tipo === 'success' ? '#10b981' : '#ef4444'};
+    color: white;
+    border-radius: 4px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    z-index: 9999;
+    font-size: 13px;
+    animation: slideIn 0.3s ease;
+  `;
+  notif.textContent = mensaje;
+  document.body.appendChild(notif);
+  
+  // Remover después de 3 segundos
+  setTimeout(() => {
+    notif.style.animation = 'slideOut 0.3s ease';
+    setTimeout(() => notif.remove(), 300);
+  }, 3000);
+}
+
+// Función para buscar destinatario por RUC/Cédula en la tabla
+function buscarDestinatario(btn) {
+  const row = btn.closest('tr');
+  const rucInput = row.querySelector('.destinatario-ruc');
+  const nombreInput = row.querySelector('.destinatario-nombre');
+  const direccionInput = row.querySelector('.destinatario-direccion');
+  const ruc = rucInput.value.trim();
+  
+  if (!ruc) {
+    alert('Por favor ingrese un RUC o cédula para buscar');
+    rucInput.focus();
+    return;
+  }
+  
+  // Validar longitud (10 para cédula, 13 para RUC)
+  if (ruc.length !== 10 && ruc.length !== 13) {
+    alert('El RUC debe tener 13 dígitos o la cédula 10 dígitos');
+    rucInput.focus();
+    return;
+  }
+  
+  // Deshabilitar botón mientras se consulta
+  const iconoOriginal = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+  
+  // Consultar API
+  fetch(`/inventario/api/empresa/${ruc}/`)
+    .then(response => response.json())
+    .then(data => {
+      if (data.error) {
+        alert(`Error: ${data.message || 'No se encontró información para este RUC/Cédula'}`);
+        nombreInput.value = '';
+        direccionInput.value = '';
+      } else {
+        // Rellenar campos con la información obtenida
+        const nombre = data.razon_social || data.nombre_comercial || '';
+        const direccion = data.direccion || '';
+        nombreInput.value = nombre;
+        direccionInput.value = direccion;
+        
+        // Mensaje de éxito en consola
+        const tipoDoc = ruc.length === 13 ? 'RUC' : 'Cédula';
+        console.log(`${tipoDoc} de destinatario consultado exitosamente:`, data);
+        
+        // Mostrar notificación visual
+        mostrarNotificacion('Datos del destinatario cargados correctamente', 'success');
+      }
+    })
+    .catch(error => {
+      console.error('Error al consultar:', error);
+      alert('Error al consultar el RUC/Cédula. Por favor intente nuevamente.');
+      nombreInput.value = '';
+      direccionInput.value = '';
+    })
+    .finally(() => {
+      // Restaurar botón
+      btn.disabled = false;
+      btn.innerHTML = iconoOriginal;
+    });
+}
+</script>
+
+{% endblock %}

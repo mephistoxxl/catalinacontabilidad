@@ -1,0 +1,607 @@
+{% extends "inventario/comun/base.html" %}
+{% load i18n %}
+
+{% block content %}
+<style>
+    .lc-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.2rem 0.5rem;
+        font-size: 0.75rem;
+        border-radius: 0.375rem;
+        font-weight: 600;
+        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+        text-decoration: none !important;
+        border: 1px solid transparent;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+
+    /* Colores del sistema (app-custom.css) */
+    .lc-btn-primary {
+        background-color: #85CE36;
+        border-color: #85CE36;
+        color: #ffffff !important;
+    }
+    .lc-btn-primary:hover { background-color: #72b22b; border-color: #6ba829; }
+
+    .lc-btn-info {
+        background-color: #22c55e;
+        border-color: #22c55e;
+        color: #ffffff !important;
+    }
+    .lc-btn-info:hover { background-color: #16a34a; border-color: #16a34a; }
+
+    .lc-btn-secondary {
+        background-color: #ffffff;
+        border-color: #d7dde4;
+        color: #4f5f6f !important;
+    }
+    .lc-btn-secondary:hover { background-color: #ececec; border-color: #b9c3cf; }
+
+    .lc-title-icon { color: #85CE36; }
+    .lc-total { color: #85CE36; }
+
+    /* Compact helpers */
+    .lc-card { border: 1px solid #e5e7eb; border-radius: 0.75rem; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .lc-section-title { font-size: 0.8rem; letter-spacing: .02em; }
+    .lc-kv-title { font-size: 0.7rem; text-transform: uppercase; color: #6b7280; font-weight: 700; }
+    .lc-kv-value { font-size: 0.95rem; font-weight: 800; color: #111827; }
+    .lc-details summary { cursor: pointer; user-select: none; list-style: none; }
+    .lc-details summary::-webkit-details-marker { display: none; }
+    .lc-summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+    .lc-summary small { color: #6b7280; font-weight: 600; }
+
+
+</style>
+
+<div class="bg-gradient-to-br from-green-50 via-white to-gray-50 p-2">
+    <div class="max-w-6xl mx-auto">
+        <!-- Modal: Documento autorizado (se muestra una sola vez) -->
+        <div id="lc-modal-autorizado-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 items-center justify-center p-4" style="display: none;">
+            <div class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl transform transition-all">
+                <div class="p-6">
+                    <!-- Header -->
+                    <div class="flex items-start justify-between mb-5">
+                        <div class="flex items-center gap-3">
+                            <div class="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-green-100">
+                                <i class="fas fa-check text-green-600 text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-900 leading-tight">{% trans "Liquidación Autorizada" %}</h3>
+                                <p class="text-sm text-gray-500 mt-0.5">{% trans "Procesada por el SRI exitosamente" %}</p>
+                            </div>
+                        </div>
+                        <button type="button" class="text-gray-400 hover:text-gray-500 hover:bg-gray-100 p-2 rounded-full transition-colors" id="lc-modal-autorizado-x">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Body -->
+                    <div class="mt-4">
+                        <div class="bg-gray-50 rounded-xl border border-gray-200 overflow-hidden">
+                            <div class="px-4 py-3 border-b border-gray-200">
+                                <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">{% trans "Número de Documento" %}</p>
+                                <p class="text-sm font-bold text-gray-900">{{ liquidacion.numero_completo }}</p>
+                            </div>
+                            {% if liquidacion.numero_autorizacion %}
+                            <div class="px-4 py-3 bg-white">
+                                <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">{% trans "Clave de Autorización" %}</p>
+                                <p class="break-all font-mono text-xs text-gray-800">{{ liquidacion.numero_autorizacion }}</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Footer -->
+                    <div class="mt-6">
+                        <button type="button" class="w-full inline-flex justify-center items-center gap-2 px-4 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors shadow-sm" id="lc-modal-autorizado-cerrar">
+                            <i class="fas fa-check-circle"></i> {% trans "Entendido" %}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mensajes (solo errores/advertencias; éxitos se muestran con modal) -->
+        {% if messages %}
+            <div class="mb-2">
+                {% for message in messages %}
+                    {% if 'error' in message.tags or 'warning' in message.tags %}
+                        <div class="bg-white rounded-lg shadow-md p-4 border-l-4 {% if 'error' in message.tags %}border-red-500 bg-red-50{% else %}border-yellow-500 bg-yellow-50{% endif %}">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0">
+                                    <i class="fas {% if 'error' in message.tags %}fa-times-circle text-red-500{% else %}fa-exclamation-triangle text-yellow-500{% endif %} text-xl"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <p class="text-sm font-medium {% if 'error' in message.tags %}text-red-800{% else %}text-yellow-800{% endif %}">
+                                        {{ message }}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- Encabezado -->
+        <div class="lc-card p-3 mb-2">
+            <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-2">
+                <div>
+                    <h2 class="text-lg font-extrabold text-gray-800 leading-tight">
+                        <i class="fas fa-file-invoice lc-title-icon"></i>
+                        Liquidación de Compra #{{ liquidacion.numero_completo }}
+                    </h2>
+                    <p class="text-xs text-gray-500 mt-0.5">
+                        {% if liquidacion.clave_acceso %}
+                            Clave: <span class="font-mono">{{ liquidacion.clave_acceso }}</span>
+                        {% else %}
+                            Documento en borrador
+                        {% endif %}
+                    </p>
+                </div>
+                <div>
+                    <div class="flex flex-wrap gap-2 justify-end">
+                        {% if liquidacion.estado_sri == 'BORRADOR' or not liquidacion.estado_sri %}
+                            <form method="POST" action="{% url 'inventario:autorizar_liquidacion_compra' liquidacion.id %}" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" 
+                                        class="lc-btn lc-btn-primary">
+                                    <i class="fas fa-paper-plane text-sm"></i>
+                                    Firmar y Enviar al SRI
+                                </button>
+                            </form>
+                        {% elif liquidacion.estado_sri != 'AUTORIZADA' and liquidacion.estado_sri != 'AUTORIZADO' and liquidacion.estado_sri != 'RECHAZADA' and liquidacion.estado_sri != 'NO_AUTORIZADA' and liquidacion.estado_sri != 'NO AUTORIZADA' %}
+                            <form method="POST" action="{% url 'inventario:autorizar_liquidacion_compra' liquidacion.id %}" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" class="lc-btn lc-btn-primary">
+                                    <i class="fas fa-paper-plane text-sm"></i>
+                                    Enviar al SRI
+                                </button>
+                            </form>
+                        {% endif %}
+                        
+                        {% if liquidacion.clave_acceso %}
+                            <a href="{% url 'inventario:liquidaciones_compra_pdf' liquidacion.id %}" class="lc-btn lc-btn-secondary">
+                                <i class="fas fa-file-pdf text-sm"></i>
+                                Descargar PDF
+                            </a>
+
+                            <button type="button" class="lc-btn lc-btn-info" onclick="consultarEstadoSRI()">
+                                <i class="fas fa-search text-sm"></i>
+                                Consultar Estado SRI
+                            </button>
+                        {% endif %}
+                        
+                        <a href="{% url 'inventario:liquidaciones_compra_listar' %}" class="lc-btn lc-btn-secondary">
+                            <i class="fas fa-arrow-left text-sm"></i>
+                            Volver
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Información principal -->
+        <div class="lc-card overflow-hidden">
+            <div class="p-3">
+                <!-- Información del emisor y proveedor -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <h5 class="text-blue-700 font-semibold mb-1 flex items-center gap-2 lc-section-title">
+                            <i class="fas fa-building"></i>
+                            EMISOR
+                        </h5>
+                        <div class="border-l-4 border-blue-500 pl-3 text-xs space-y-0.5">
+                            <p><strong>{{ liquidacion.empresa.razon_social }}</strong></p>
+                            <p><strong>RUC:</strong> {{ liquidacion.empresa.ruc }}</p>
+                            <p><strong>Dirección:</strong> {{ liquidacion.empresa.direccion }}</p>
+                        </div>
+                    </div>
+                    <div>
+                        <h5 class="text-green-700 font-semibold mb-1 flex items-center gap-2 lc-section-title">
+                            <i class="fas fa-truck"></i>
+                            PROVEEDOR
+                        </h5>
+                        <div class="border-l-4 border-green-500 pl-3 text-xs space-y-0.5">
+                            <p><strong>{{ liquidacion.proveedor.nombre }}</strong></p>
+                            <p><strong>{{ liquidacion.proveedor.get_tipo_identificacion_display }}:</strong> {{ liquidacion.proveedor.identificacion }}</p>
+                            <p><strong>Dirección:</strong> {{ liquidacion.proveedor.direccion|default:"No especificada" }}</p>
+                            {% if liquidacion.proveedor.telefono %}
+                            <p><strong>Teléfono:</strong> {{ liquidacion.proveedor.telefono }}</p>
+                            {% endif %}
+                            {% if liquidacion.proveedor.correo %}
+                            <p><strong>Email:</strong> {{ liquidacion.proveedor.correo }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Información adicional de la liquidación -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
+                    <div class="bg-gray-50 rounded-lg p-2">
+                        <h6 class="lc-kv-title">Estado</h6>
+                        <p class="lc-kv-value">
+                            {% if liquidacion.estado_sri == 'AUTORIZADO' %}
+                                <span class="text-green-600"><i class="fas fa-check-circle"></i> Autorizado</span>
+                            {% elif liquidacion.estado_sri == 'NO_AUTORIZADO' %}
+                                <span class="text-red-600"><i class="fas fa-times-circle"></i> No Autorizado</span>
+                            {% elif liquidacion.estado_sri == 'RECIBIDA' %}
+                                <span class="text-blue-600"><i class="fas fa-clock"></i> Recibida</span>
+                            {% else %}
+                                <span class="text-gray-600"><i class="fas fa-file"></i> Borrador</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg p-2">
+                        <h6 class="lc-kv-title">Fecha Emisión</h6>
+                        <p class="lc-kv-value">{{ liquidacion.fecha_emision|date:"d/m/Y" }}</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg p-2">
+                        <h6 class="lc-kv-title">Ambiente</h6>
+                        <p class="lc-kv-value">
+                            {% if ambiente == '1' %}
+                                <span class="text-yellow-600">Pruebas</span>
+                            {% else %}
+                                <span class="text-green-600">Producción</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg p-2">
+                        <h6 class="lc-kv-title">Creado por</h6>
+                        <p class="lc-kv-value">{{ liquidacion.usuario_creacion.username }}</p>
+                    </div>
+                </div>
+
+                <!-- Tabla de detalles -->
+                <div class="mb-3">
+                    <h5 class="text-gray-700 font-semibold mb-1 flex items-center gap-2 lc-section-title">
+                        <i class="fas fa-list"></i>
+                        DETALLES DE LA COMPRA
+                    </h5>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 border border-gray-200 rounded-lg">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-2 py-2 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider">#</th>
+                                    <th class="px-2 py-2 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider">Descripción</th>
+                                    <th class="px-2 py-2 text-center text-[11px] font-medium text-gray-500 uppercase tracking-wider">Cant.</th>
+                                    <th class="px-2 py-2 text-right text-[11px] font-medium text-gray-500 uppercase tracking-wider">P.Unit</th>
+                                    <th class="px-2 py-2 text-right text-[11px] font-medium text-gray-500 uppercase tracking-wider">Desc.</th>
+                                    <th class="px-2 py-2 text-right text-[11px] font-medium text-gray-500 uppercase tracking-wider">Subt.</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                {% for detalle in liquidacion.detalles.all %}
+                                <tr class="hover:bg-gray-50 transition-colors duration-150">
+                                    <td class="px-2 py-1.5 text-center text-xs text-gray-900">{{ forloop.counter }}</td>
+                                    <td class="px-2 py-1.5 text-xs text-gray-900">{{ detalle.descripcion }}</td>
+                                    <td class="px-2 py-1.5 text-center text-xs text-gray-900">{{ detalle.cantidad }}</td>
+                                    <td class="px-2 py-1.5 text-right text-xs text-gray-900">${{ detalle.precio_unitario|floatformat:2 }}</td>
+                                    <td class="px-2 py-1.5 text-right text-xs text-gray-900">${{ detalle.descuento|floatformat:2 }}</td>
+                                    <td class="px-2 py-1.5 text-right text-xs text-gray-900 font-semibold">${{ detalle.precio_total_sin_impuesto|floatformat:2 }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="px-2 py-2 text-center text-gray-400 italic text-xs">No hay detalles en esta liquidación</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Totales -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        {% if liquidacion.clave_acceso %}
+                        <details class="lc-details bg-green-50 rounded-lg p-2 border border-green-200">
+                            <summary class="lc-summary">
+                                <span class="text-green-700 text-xs font-semibold uppercase">Clave de Acceso</span>
+                                <small>ver</small>
+                            </summary>
+                            <p class="mt-2 text-[11px] font-mono text-green-900 break-all">{{ liquidacion.clave_acceso }}</p>
+                        </details>
+                        {% endif %}
+                        
+                        {% if liquidacion.numero_autorizacion %}
+                        <details class="lc-details bg-green-50 rounded-lg p-2 border border-green-200 mt-2">
+                            <summary class="lc-summary">
+                                <span class="text-green-700 text-xs font-semibold uppercase">Autorización</span>
+                                <small>ver</small>
+                            </summary>
+                            <p class="mt-2 text-[11px] font-mono text-green-900 break-all">{{ liquidacion.numero_autorizacion }}</p>
+                            <p class="text-xs text-gray-600 mt-1">
+                                <strong>Fecha:</strong> {{ liquidacion.fecha_autorizacion|date:"d/m/Y H:i:s" }}
+                            </p>
+                        </details>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <div class="bg-gray-50 rounded-lg p-3 border-2 border-gray-200">
+                            <h6 class="text-gray-700 text-xs font-semibold uppercase mb-2">Resumen de Totales</h6>
+                            <table class="w-full text-xs">
+                                <tr class="border-b border-gray-200">
+                                    <td class="text-right pr-2 py-2 font-semibold">Subtotal sin impuestos:</td>
+                                    <td class="text-right py-2">${{ liquidacion.total_sin_impuestos|default:0|floatformat:2 }}</td>
+                                </tr>
+                                {% if liquidacion.base_imponible_cero %}
+                                <tr class="border-b border-gray-200">
+                                    <td class="text-right pr-2 py-2 font-semibold">Base 0%:</td>
+                                    <td class="text-right py-2">${{ liquidacion.base_imponible_cero|default:0|floatformat:2 }}</td>
+                                </tr>
+                                {% endif %}
+                                <tr class="border-b border-gray-200">
+                                    <td class="text-right pr-2 py-2 font-semibold">Base 15%:</td>
+                                    <td class="text-right py-2">${{ liquidacion.base_imponible_gravada|default:0|floatformat:2 }}</td>
+                                </tr>
+                                {% if liquidacion.base_imponible_reducida %}
+                                <tr class="border-b border-gray-200">
+                                    <td class="text-right pr-2 py-2 font-semibold">Base Reducida:</td>
+                                    <td class="text-right py-2">${{ liquidacion.base_imponible_reducida|default:0|floatformat:2 }}</td>
+                                </tr>
+                                {% endif %}
+                                {% if liquidacion.base_no_objeto %}
+                                <tr class="border-b border-gray-200">
+                                    <td class="text-right pr-2 py-2 font-semibold">Base No Objeto IVA:</td>
+                                    <td class="text-right py-2">${{ liquidacion.base_no_objeto|default:0|floatformat:2 }}</td>
+                                </tr>
+                                {% endif %}
+                                {% if liquidacion.base_exenta %}
+                                <tr class="border-b border-gray-200">
+                                    <td class="text-right pr-2 py-2 font-semibold">Base Exenta IVA:</td>
+                                    <td class="text-right py-2">${{ liquidacion.base_exenta|default:0|floatformat:2 }}</td>
+                                </tr>
+                                {% endif %}
+                                {% if liquidacion.valor_total_iva %}
+                                <tr class="border-b border-gray-200">
+                                    <td class="text-right pr-2 py-2 font-semibold">IVA 15%:</td>
+                                    <td class="text-right py-2">${{ liquidacion.valor_total_iva|default:0|floatformat:2 }}</td>
+                                </tr>
+                                {% endif %}
+                                {% if liquidacion.valor_total_ice %}
+                                <tr class="border-b border-gray-200">
+                                    <td class="text-right pr-2 py-2 font-semibold">ICE:</td>
+                                    <td class="text-right py-2">${{ liquidacion.valor_total_ice|default:0|floatformat:2 }}</td>
+                                </tr>
+                                {% endif %}
+                                {% if liquidacion.valor_total_irbp %}
+                                <tr class="border-b border-gray-200">
+                                    <td class="text-right pr-2 py-2 font-semibold">IRBPNR:</td>
+                                    <td class="text-right py-2">${{ liquidacion.valor_total_irbp|default:0|floatformat:2 }}</td>
+                                </tr>
+                                {% endif %}
+                                <tr class="bg-gray-100">
+                                    <td class="text-right pr-2 py-2 font-bold">TOTAL:</td>
+                                    <td class="text-right py-2 font-extrabold lc-total">${{ liquidacion.importe_total|default:0|floatformat:2 }}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Formas de pago -->
+                {% if liquidacion.formas_pago.exists %}
+                <details class="lc-details mt-3">
+                    <summary class="lc-summary text-gray-700 font-semibold lc-section-title">
+                        <span class="flex items-center gap-2"><i class="fas fa-credit-card"></i>FORMAS DE PAGO</span>
+                        <small>ver</small>
+                    </summary>
+                    <div class="overflow-x-auto mt-2">
+                        <table class="min-w-full divide-y divide-gray-200 border border-gray-200 rounded-lg">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-2 py-2 text-left text-[11px] font-medium text-gray-500 uppercase">Forma</th>
+                                    <th class="px-2 py-2 text-right text-[11px] font-medium text-gray-500 uppercase">Total</th>
+                                    <th class="px-2 py-2 text-right text-[11px] font-medium text-gray-500 uppercase">Plazo</th>
+                                    <th class="px-2 py-2 text-left text-[11px] font-medium text-gray-500 uppercase">Unidad</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                {% for pago in liquidacion.formas_pago.all %}
+                                <tr>
+                                    <td class="px-2 py-1.5 text-xs">{{ pago.get_forma_pago_display }}</td>
+                                    <td class="px-2 py-1.5 text-xs text-right">${{ pago.total|floatformat:2 }}</td>
+                                    <td class="px-2 py-1.5 text-xs text-right">{{ pago.plazo }}</td>
+                                    <td class="px-2 py-1.5 text-xs">{{ pago.get_unidad_tiempo_display }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+                {% endif %}
+
+                <!-- Información adicional -->
+                {% if liquidacion.campos_adicionales.exists %}
+                <details class="lc-details mt-3">
+                    <summary class="lc-summary text-gray-700 font-semibold lc-section-title">
+                        <span class="flex items-center gap-2"><i class="fas fa-info-circle"></i>INFORMACIÓN ADICIONAL</span>
+                        <small>ver</small>
+                    </summary>
+                    <div class="bg-gray-50 rounded-lg p-2 border border-gray-200 mt-2 text-xs">
+                        {% for campo in liquidacion.campos_adicionales.all %}
+                        <div class="mb-1">
+                            <strong class="text-gray-700">{{ campo.nombre }}:</strong>
+                            <span class="text-gray-600">{{ campo.valor }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </details>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const SRI_CONSULTA_URL = '{% url "inventario:consultar_estado_liquidacion_compra" liquidacion.id %}?json=1';
+const SRI_ESTADO_ACTUAL = '{{ liquidacion.estado_sri|default:"" }}'.trim().toUpperCase();
+const SRI_TIENE_CLAVE = '{{ liquidacion.clave_acceso|default:"" }}'.trim().length > 0;
+
+function consultarEstadoSRI(opciones = {}) {
+    const fromAuto = opciones.fromAuto === true;
+    const intento = Number.isFinite(opciones.intento) ? opciones.intento : null;
+    const maxIntentos = Number.isFinite(opciones.maxIntentos) ? opciones.maxIntentos : null;
+
+    const btn = document.querySelector('button[onclick="consultarEstadoSRI()"]');
+    const resultado = document.getElementById('resultado-consulta');
+    const mensaje = document.getElementById('mensaje-resultado');
+
+    if (!fromAuto && btn) {
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin text-sm"></i> Consultando...';
+        btn.disabled = true;
+    }
+
+    fetch(SRI_CONSULTA_URL)
+        .then(response => response.json())
+        .then(data => {
+            if (!resultado || !mensaje) return;
+            resultado.style.display = 'block';
+
+            if (data.success) {
+                const estado = String(data.estado || '').trim().toUpperCase();
+                const esAutorizada = (estado === 'AUTORIZADA' || estado === 'AUTORIZADO');
+                const esPendiente = (estado === 'PENDIENTE' || estado === 'RECIBIDA' || estado === 'EN PROCESAMIENTO');
+
+                const colorBorder = esAutorizada ? 'border-green-500' : (esPendiente ? 'border-blue-500' : 'border-red-500');
+                const colorBg = esAutorizada ? 'bg-green-50' : (esPendiente ? 'bg-blue-50' : 'bg-red-50');
+                const colorText = esAutorizada ? 'text-green-800' : (esPendiente ? 'text-blue-800' : 'text-red-800');
+                const colorText2 = esAutorizada ? 'text-green-700' : (esPendiente ? 'text-blue-700' : 'text-red-700');
+                const icon = esAutorizada ? 'fa-check-circle' : (esPendiente ? 'fa-clock' : 'fa-times-circle');
+                const titulo = esAutorizada ? 'Autorizada' : (esPendiente ? 'Pendiente' : 'No autorizada');
+
+                const autoInfo = (fromAuto && intento && maxIntentos)
+                    ? `<p class="text-xs text-gray-600 mt-1">Auto-consulta: intento ${intento}/${maxIntentos}</p>`
+                    : '';
+
+                mensaje.className = `p-3 rounded border-l-4 ${colorBorder} ${colorBg}`;
+                mensaje.innerHTML = `
+                    <h6 class="font-semibold ${colorText} mb-1">
+                        <i class="fas ${icon} mr-1"></i>${titulo}
+                    </h6>
+                    <p class="text-sm ${colorText2}"><strong>Estado:</strong> ${data.estado || estado}</p>
+                    <p class="text-sm ${colorText2}"><strong>Mensaje:</strong> ${data.mensaje || 'Consulta exitosa'}</p>
+                    ${data.detalle ? `<p class="text-sm ${colorText2}"><strong>Detalle:</strong> ${data.detalle}</p>` : ''}
+                    ${data.numero_autorizacion ? `<p class="text-sm ${colorText2}"><strong>Autorización:</strong> ${data.numero_autorizacion}</p>` : ''}
+                    ${data.fecha_autorizacion ? `<p class="text-sm ${colorText2}"><strong>Fecha:</strong> ${data.fecha_autorizacion}</p>` : ''}
+                    ${autoInfo}
+                `;
+
+                if (data.estado_cambio || esAutorizada) {
+                    setTimeout(() => {
+                        location.reload();
+                    }, 1500);
+                }
+            } else {
+                mensaje.className = 'p-3 rounded border-l-4 border-red-500 bg-red-50';
+                mensaje.innerHTML = `
+                    <h6 class="font-semibold text-red-800 mb-1">
+                        <i class="fas fa-times-circle mr-1"></i>Error en consulta
+                    </h6>
+                    <p class="text-sm text-red-700">${data.message || data.mensaje || 'No se pudo consultar el estado.'}</p>
+                `;
+            }
+        })
+        .catch(error => {
+            if (!resultado || !mensaje) return;
+            resultado.style.display = 'block';
+            mensaje.className = 'p-3 rounded border-l-4 border-red-500 bg-red-50';
+            mensaje.innerHTML = `
+                <h6 class="font-semibold text-red-800 mb-1">
+                    <i class="fas fa-times-circle mr-1"></i>Error de conexión
+                </h6>
+                <p class="text-sm text-red-700">No se pudo consultar el estado: ${error.message}</p>
+            `;
+        })
+        .finally(() => {
+            if (!fromAuto && btn) {
+                btn.innerHTML = '<i class="fas fa-search text-sm"></i> Consultar Estado SRI';
+                btn.disabled = false;
+            }
+        });
+}
+
+function iniciarAutoConsultaSRI() {
+    if (!SRI_TIENE_CLAVE) return;
+    if (!(SRI_ESTADO_ACTUAL === 'PENDIENTE' || SRI_ESTADO_ACTUAL === 'RECIBIDA')) return;
+
+    const resultado = document.getElementById('resultado-consulta');
+    const mensaje = document.getElementById('mensaje-resultado');
+
+    const maxIntentos = 8;
+    const intervaloMs = 10000;
+    let intento = 0;
+    let timer = null;
+
+    if (resultado && mensaje) {
+        resultado.style.display = 'block';
+        mensaje.className = 'p-3 rounded border-l-4 border-blue-500 bg-blue-50';
+        mensaje.innerHTML = `
+            <h6 class="font-semibold text-blue-800 mb-1">
+                <i class="fas fa-clock mr-1"></i>Pendiente de autorización
+            </h6>
+            <p class="text-sm text-blue-700">El SRI puede tardar unos minutos. Se consultará automáticamente por un corto tiempo.</p>
+        `;
+    }
+
+    const tick = () => {
+        intento += 1;
+        consultarEstadoSRI({ fromAuto: true, intento, maxIntentos });
+
+        if (intento >= maxIntentos && timer) {
+            clearInterval(timer);
+            timer = null;
+            if (resultado && mensaje) {
+                mensaje.className = 'p-3 rounded border-l-4 border-blue-500 bg-blue-50';
+                mensaje.innerHTML = `
+                    <h6 class="font-semibold text-blue-800 mb-1">
+                        <i class="fas fa-info-circle mr-1"></i>Sigue pendiente
+                    </h6>
+                    <p class="text-sm text-blue-700">Aún no autoriza. Puedes presionar “Consultar Estado SRI” en unos minutos.</p>
+                `;
+            }
+        }
+    };
+
+    setTimeout(tick, 700);
+    timer = setInterval(tick, intervaloMs);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    iniciarAutoConsultaSRI();
+});
+</script>
+
+{% block extra_js %}
+<script>
+    (function () {
+        const shouldShow = {{ mostrar_modal_autorizado|yesno:"true,false" }};
+        if (!shouldShow) return;
+
+        const backdrop = document.getElementById('lc-modal-autorizado-backdrop');
+        const btnCerrar = document.getElementById('lc-modal-autorizado-cerrar');
+        const btnX = document.getElementById('lc-modal-autorizado-x');
+
+        function cerrar() {
+            if (backdrop) backdrop.style.display = 'none';
+        }
+
+        if (backdrop) {
+            backdrop.style.display = 'flex';
+            backdrop.addEventListener('click', function (e) {
+                if (e.target === backdrop) cerrar();
+            });
+        }
+        if (btnCerrar) btnCerrar.addEventListener('click', cerrar);
+        if (btnX) btnX.addEventListener('click', cerrar);
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') cerrar();
+        });
+    })();
+</script>
+{% endblock %}
+{% endblock %}

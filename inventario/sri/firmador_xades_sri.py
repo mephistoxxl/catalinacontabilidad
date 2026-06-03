@@ -1,0 +1,197 @@
+# inventario/sri/firmador_xades.py
+"""Utilidades de firma XAdES-BES basadas en endesive.
+
+Implementación actualizada usando endesive.xades (BES) con firma PKCS#12.
+"""
+
+import logging
+from inventario.models import Opciones
+from inventario.tenant.queryset import get_current_tenant
+from lxml import etree
+import io
+import base64
+
+# crypto
+from cryptography.hazmat.primitives.serialization import pkcs12, Encoding
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
+
+logger = logging.getLogger(__name__)
+
+
+class XAdESError(Exception):
+    """Excepción personalizada para errores relacionados con XAdES."""
+    pass
+
+
+class SRIXAdESFirmador:
+    """Firmador XAdES-BES sencillo respaldado por la librería endesive.
+
+    Permite pasar `empresa` explícita para evitar depender solo del thread-local.
+    """
+
+    def __init__(self, empresa=None):
+        tenant = empresa or get_current_tenant()
+        # Búsqueda priorizando empresa explícita
+        base_qs = Opciones._base_manager
+        self.opciones = None
+        missing_parts = []
+        if tenant:
+            # Obtener registro aunque le falten campos para explicar bien
+            registro = base_qs.filter(empresa=tenant).first()
+            if not registro:
+                raise XAdESError(
+                    f"No existe registro de configuración (Opciones) para la empresa id={tenant.id}. Debe abrir Configuración > Firma Electrónica y guardar los datos."
+                )
+            # Revisar archivo
+            if not registro.firma_electronica:
+                missing_parts.append("archivo de firma (.p12/.pfx)")
+            if not registro.password_firma:
+                missing_parts.append("contraseña de la firma")
+            if missing_parts:
+                detalle = ", ".join(missing_parts)
+                raise XAdESError(
+                    f"Configuración incompleta para empresa id={tenant.id}: faltan {detalle}. Suba el archivo y contraseña y vuelva a intentar."
+                )
+            self.opciones = registro
+        else:
+            raise XAdESError("No se pudo determinar la empresa (tenant) actual para seleccionar la firma.")
+
+    def firmar_xml_xades_bes(self, xml_path: str, xml_firmado_path: str) -> bool:
+        """Firma un XML usando XAdES-BES y guarda el resultado."""
+        return firmar_xml_con_endesive(xml_path, xml_firmado_path)
+
+
+def firmar_xml_xades_bes(xml_path: str, xml_firmado_path: str, empresa=None) -> bool:
+    """Función de conveniencia para firmar un XML con XAdES-BES.
+
+    Args:
+        xml_path: ruta origen
+        xml_firmado_path: ruta destino
+        empresa: instancia Empresa (opcional)
+    """
+    firmador = SRIXAdESFirmador(empresa=empresa)
+    return firmador.firmar_xml_xades_bes(xml_path, xml_firmado_path)
+
+
+def firmar_xml_con_endesive(xml_path: str, xml_firmado_path: str) -> bool:
+    """Firma XML usando la implementación XAdES de la librería endesive.
+
+    Usa endesive.xades.BES.enveloped con una función de firmado basada en
+    la llave privada del archivo PKCS#12 configurado en Opciones.
+    """
+    try:
+        # API actual de endesive (no existe endesive.xml.xades en versiones recientes)
+        from endesive.xades import BES
+    except ImportError as e:
+        msg = (
+            "Librería endesive no disponible. "
+            "Instale con `pip install endesive>=2.17.0`"
+        )
+        logger.error("%s: %s", msg, e)
+        raise XAdESError(msg)
+
+    # Reutilizar lógica: instanciar firmador para asegurar misma selección / diagnósticos
+    # (No pasamos empresa aquí porque firmar_xml_xades_bes ya la procesó antes)
+    signer_aux = SRIXAdESFirmador()
+    opciones = signer_aux.opciones
+
+    # Leer XML fuente
+    with open(xml_path, "rb") as f:
+        xml_data = f.read()
+
+    # Asegurar que el nodo raíz tenga Id="comprobante" (requisito común SRI)
+    try:
+        doc = etree.parse(io.BytesIO(xml_data))
+        root = doc.getroot()
+        # Solo poner si no existe ya
+        # SRI validadores suelen buscar Id="comprobante" o id="comprobante"
+        if root.get("Id") is None and root.get("id") is None:
+            root.set("Id", "comprobante")
+            root.set("id", "comprobante")
+            xml_data = etree.tostring(doc, encoding="UTF-8", xml_declaration=True, standalone=False)
+    except Exception as e:
+        logger.warning("No se pudo preparar Id=comprobante en raíz: %s", e)
+
+    # Cargar PKCS#12 (p12/pfx)
+    try:
+        with opciones.firma_electronica.open("rb") as pf:
+            p12_bytes = pf.read()
+        private_key, certificate, addl = pkcs12.load_key_and_certificates(
+            p12_bytes, (opciones.password_firma or "").encode("utf-8")
+        )
+        if not private_key or not certificate:
+            raise ValueError("No se pudo extraer llave o certificado del PKCS#12")
+    except Exception as e:
+        logger.error("Error leyendo PKCS#12: %s", e)
+        raise XAdESError(f"Certificado PKCS#12 inválido: {e}")
+
+    # Serializar certificado a DER
+    try:
+        cert_der = certificate.public_bytes(Encoding.DER)
+    except Exception as e:
+        logger.error("Error serializando certificado: %s", e)
+        raise XAdESError(f"Error con certificado: {e}")
+
+    # Función de firma para endesive (RSA + SHA256)
+    def signproc(data: bytes, algo: str) -> bytes:
+        try:
+            return private_key.sign(data, padding.PKCS1v15(), hashes.SHA256())
+        except Exception as se:
+            logger.error("Error firmando bytes canonizados: %s", se)
+            raise
+
+    # Construir XAdES-BES (enveloped)
+    try:
+        signer = BES()
+        tree = signer.enveloped(
+            xml_data,
+            certificate,  # objeto x509
+            cert_der,
+            signproc,
+            tspurl=None,
+            tspcred=None,
+        )
+
+        # Ajustar URI de la referencia principal a '#comprobante' y recalcular SignatureValue
+        ns = {"ds": "http://www.w3.org/2000/09/xmldsig#"}
+        signature_el = tree.find('.//ds:Signature', namespaces=ns)
+        if signature_el is None:
+            raise XAdESError("No se generó elemento ds:Signature en XML")
+        signed_info = signature_el.find('ds:SignedInfo', namespaces=ns)
+        if signed_info is None:
+            raise XAdESError("No se encontró ds:SignedInfo")
+        # Primera referencia (al documento)
+        ref = signed_info.find('ds:Reference', namespaces=ns)
+        if ref is not None and ref.get('URI', '') == "":
+            ref.set('URI', '#comprobante')
+            # Canonicalizar SignedInfo según C14N clásico
+            data = etree.tostring(signed_info, encoding="UTF-8", xml_declaration=True, standalone=False)
+            buf = io.BytesIO(data)
+            t = etree.parse(buf)
+            out = io.BytesIO()
+            t.write_c14n(out, exclusive=False, with_comments=False)
+            c14n = out.getvalue()
+            # Firmar nuevamente SignedInfo
+            sig_bytes = private_key.sign(c14n, padding.PKCS1v15(), hashes.SHA256())
+            sig_b64 = base64.b64encode(sig_bytes).decode()
+            # Formatear en líneas de 64 chars como hace endesive
+            formatted = "\n".join(sig_b64[i:i+64] for i in range(0, len(sig_b64), 64))
+            sig_value_el = signature_el.find('ds:SignatureValue', namespaces=ns)
+            if sig_value_el is None:
+                raise XAdESError("No se encontró ds:SignatureValue")
+            sig_value_el.text = formatted
+
+        signed_bytes = etree.tostring(
+            tree, encoding="UTF-8", xml_declaration=True, standalone=False
+        )
+    except Exception as e:
+        logger.error("Error con endesive: %s", e)
+        raise XAdESError(f"Error en firma con endesive: {e}")
+
+    # Guardar XML firmado
+    with open(xml_firmado_path, "wb") as f:
+        f.write(signed_bytes)
+
+    logger.info("XML firmado con endesive XAdES-BES: %s", xml_firmado_path)
+    return True

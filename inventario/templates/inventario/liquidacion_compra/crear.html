@@ -1,0 +1,2376 @@
+{% extends "inventario/comun/base.html" %}
+{% load i18n %}
+
+{% block content %}
+<!-- ✅ ESTILOS PERSONALIZADOS PARA INPUTS COMPACTOS Y FINOS -->
+<style>
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="date"],
+  input[type="datetime-local"],
+  textarea,
+  select,
+  .form-control {
+    width: 100% !important;
+    padding: 1px 4px !important;
+    border: 0.5px solid #d1d5db !important;
+    border-radius: 2px !important;
+    font-size: 10px !important;
+    background-color: #ffffff !important;
+    transition: all 0.2s ease !important;
+    box-shadow: none !important;
+    height: 20px !important;
+  }
+
+  /* Quitar flechas de los inputs number */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none !important;
+    margin: 0 !important;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield !important;
+  }
+
+  input[type="text"]:focus,
+  input[type="email"]:focus,
+  input[type="password"]:focus,
+  input[type="number"]:focus,
+  input[type="tel"]:focus,
+  input[type="url"]:focus,
+  input[type="date"]:focus,
+  input[type="datetime-local"]:focus,
+  textarea:focus,
+  select:focus,
+  .form-control:focus {
+    outline: none !important;
+    border-color: #60a5fa !important;
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.08) !important;
+  }
+
+  input[type="text"]:hover,
+  input[type="email"]:hover,
+  input[type="password"]:hover,
+  input[type="number"]:hover,
+  input[type="tel"]:hover,
+  input[type="url"]:hover,
+  input[type="date"]:hover,
+  input[type="datetime-local"]:hover,
+  textarea:hover,
+  select:hover,
+  .form-control:hover {
+    border-color: #9ca3af !important;
+  }
+
+  select {
+    background-image: url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23d1d5db" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6,9 12,15 18,9"></polyline></svg>') !important;
+    background-repeat: no-repeat !important;
+    background-position: right 8px center !important;
+    background-size: 16px !important;
+    padding-right: 40px !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+  }
+
+  textarea {
+    min-height: 36px !important;
+    height: auto !important;
+    resize: vertical !important;
+    padding: 1px 4px !important;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: auto !important;
+    margin-right: 4px !important;
+    accent-color: #60a5fa !important;
+  }
+
+  label {
+    margin-bottom: 0px !important;
+    font-size: 9px !important;
+    font-weight: 500 !important;
+  }
+
+  .lc-text-xs {
+    font-size: 8px !important;
+  }
+
+  /* Controles de tabla interactiva */
+  .table-compact {
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  .table-compact th,
+  .table-compact td {
+    border: 1px solid #e5e7eb;
+    padding: 2px 3px;
+    font-size: 9px;
+    line-height: 1.2;
+  }
+
+  .table-compact thead th {
+    background: #f3f4f6;
+    font-weight: 600;
+    color: #1f2937;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-size: 8px;
+  }
+
+  .table-compact tbody tr:nth-child(even) {
+    background: #fafbff;
+  }
+
+  /* Tabla de productos: espaciado y columnas mas legibles */
+  #tabla-productos th,
+  #tabla-productos td {
+    padding: 6px 6px;
+    vertical-align: top;
+    font-size: 11px;
+  }
+
+  #tabla-productos th {
+    font-size: 9px;
+    letter-spacing: 0.03em;
+  }
+
+  #tabla-productos th:nth-child(1),
+  #tabla-productos td:nth-child(1) {
+    width: 90px;
+  }
+
+  #tabla-productos th:nth-child(3),
+  #tabla-productos td:nth-child(3) {
+    width: 110px;
+  }
+
+  #tabla-productos th:nth-child(4),
+  #tabla-productos td:nth-child(4),
+  #tabla-productos th:nth-child(5),
+  #tabla-productos td:nth-child(5) {
+    width: 140px;
+  }
+
+  #tabla-productos th:nth-child(6),
+  #tabla-productos td:nth-child(6) {
+    width: 90px;
+  }
+
+  #tabla-productos td.precio div,
+  #tabla-productos td.subtotal div {
+    line-height: 1.15;
+  }
+
+  #tabla-productos td.precio .lc-text-xs,
+  #tabla-productos td.subtotal .lc-text-xs {
+    font-size: 8px !important;
+  }
+
+  #tabla-productos td.precio .font-bold,
+  #tabla-productos td.subtotal .font-bold {
+    display: block;
+    margin-top: 2px;
+  }
+
+  #tabla-productos td.accion .btn {
+    padding: 3px 6px;
+    font-size: 10px;
+    line-height: 1.1;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  #tabla-productos td.accion .btn i {
+    font-size: 11px;
+  }
+
+  .lc-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .qty-btn {
+    width: 18px;
+    height: 18px;
+    border-radius: 2px;
+    border: 1px solid #d1d5db;
+    background-color: #f9fafb;
+    font-weight: 600;
+    line-height: 1;
+    font-size: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease;
+  }
+
+  .qty-btn:hover {
+    background-color: #e5e7eb;
+  }
+
+  .qty-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
+    border-color: #3b82f6;
+  }
+
+  .inline-flex {
+    display: inline-flex;
+  }
+
+  .items-center {
+    align-items: center;
+  }
+
+  .gap-1 {
+    gap: 0.25rem;
+  }
+
+  /* Tabla compacta para detalles */
+  .detalle-table-wrapper {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .detalle-contenido {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  @media (min-width: 768px) {
+    .detalle-contenido {
+      flex-direction: row;
+      align-items: flex-start;
+    }
+  }
+
+  .detalle-tabla-wrapper {
+    flex: 1 1 auto;
+  }
+
+  .detalle-totales {
+    flex: 0 0 220px;
+    border: 1px solid #cbd5f5;
+    border-radius: 8px;
+    background: linear-gradient(160deg, #eef2ff 0%, #f8fafc 100%);
+    padding: 10px 12px;
+    font-size: 10px;
+    color: #1f2937;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+
+  .detalle-totales h3 {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #1e3a8a;
+    margin: 0 0 6px 0;
+  }
+
+  .detalle-totales dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+    margin: 0;
+  }
+
+  .detalle-totales dt {
+    font-weight: 600;
+    color: #374151;
+  }
+
+  .detalle-totales dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: #111827;
+  }
+
+  .detalle-totales dd.destacado {
+    color: #0f172a;
+    font-size: 11px;
+  }
+
+  .detalle-totales .separador {
+    grid-column: 1 / -1;
+    height: 1px;
+    background: rgba(148, 163, 184, 0.45);
+    margin: 6px 0;
+  }
+
+  .detalle-totales .nota {
+    grid-column: 1 / -1;
+    font-size: 8px;
+    color: #64748b;
+    margin-top: 4px;
+  }
+
+  table.table-compact {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+  }
+
+  table.table-compact thead th {
+    background: #f3f4f6;
+    color: #1f2937;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 11px;
+    padding: 6px 8px;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  table.table-compact tbody td {
+    padding: 6px 8px;
+    vertical-align: top;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  table.table-compact tbody tr:nth-child(even) {
+    background: #fafbff;
+  }
+
+  table.table-compact tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .table-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .table-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7280;
+    font-weight: 600;
+  }
+
+  .detalle-acciones label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 11px;
+    color: #dc2626;
+    font-weight: 600;
+  }
+
+  .detalle-acciones input[type="checkbox"] {
+    margin-right: 0 !important;
+  }
+
+  .detalle-nota {
+    background: #f8fafc;
+    border: 1px dashed #cbd5f5;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #475569;
+  }
+
+  .form-error {
+    font-size: 11px;
+    color: #dc2626;
+    margin-top: 4px;
+  }
+
+  .border-red-500,
+  .form-control.is-invalid {
+    border-color: #ef4444 !important;
+    background-color: #fef2f2 !important;
+  }
+
+  .border-red-500:focus,
+  .form-control.is-invalid:focus {
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.1) !important;
+  }
+
+  :root {
+    --form-action-bottom: 12px;
+    --form-action-safe-area: 76px;
+  }
+
+  .safe-bottom-spacing {
+    padding-bottom: calc(var(--form-action-safe-area, 76px) + 8px);
+  }
+
+  .form-action-bar {
+    position: sticky;
+    bottom: var(--form-action-bottom, 16px);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(17, 24, 39, 0.08);
+    background: #ffffff;
+    box-shadow: 0 24px 34px -24px rgba(15, 23, 42, 0.45);
+    backdrop-filter: saturate(140%) blur(8px);
+    overflow: hidden;
+    transition: box-shadow 0.2s ease, transform 0.2s ease, bottom 0.22s ease;
+  }
+
+  .form-action-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 1px solid rgba(17, 24, 39, 0.1);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+  }
+
+  .form-action-bar:hover,
+  .form-action-bar:focus-within {
+    box-shadow: 0 26px 38px -24px rgba(15, 23, 42, 0.65);
+    transform: none;
+  }
+
+  .form-action-bar:hover::after,
+  .form-action-bar:focus-within::after {
+    opacity: 1;
+  }
+
+  .form-action-bar .primary-action {
+    width: 100%;
+    max-width: 100%;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #1f2937 0%, #111827 100%);
+    color: #fff;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 0.66rem;
+    font-weight: 600;
+    padding: 7px 12px;
+    box-shadow: 0 18px 28px -18px rgba(17, 24, 39, 0.75);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  }
+
+  .form-action-bar .primary-action:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 22px 30px -18px rgba(2, 6, 23, 0.7);
+    filter: brightness(1.05);
+  }
+
+  .form-action-bar .primary-action:focus-visible {
+    outline: 2px solid rgba(118, 212, 245, 0.6);
+    outline-offset: 3px;
+  }
+
+  .form-action-bar .secondary-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.42rem 0.8rem;
+    border-radius: 10px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    background: rgba(15, 23, 42, 0.04);
+    color: #1f2937;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none !important;
+    transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .form-action-bar .secondary-action.cancel-action {
+    padding: 0.6rem 1.1rem;
+    gap: 0.4rem;
+    border-radius: 10px;
+    border-color: rgba(220, 38, 38, 0.35);
+    background: rgba(220, 38, 38, 0.08);
+    color: #dc2626;
+    font-size: 0.72rem;
+    min-height: 40px;
+  }
+
+  .form-action-bar .secondary-action.cancel-action i {
+    font-size: 0.9rem;
+    line-height: 1;
+  }
+
+  .form-action-bar .secondary-action:hover {
+    background: rgba(15, 23, 42, 0.08);
+    border-color: rgba(15, 23, 42, 0.2);
+    color: #0f172a;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    text-decoration: none !important;
+  }
+
+  .form-action-bar .secondary-action.cancel-action:hover {
+    background: rgba(220, 38, 38, 0.14);
+    border-color: rgba(220, 38, 38, 0.55);
+    color: #b91c1c;
+  }
+
+  .form-action-bar .secondary-action:focus-visible {
+    outline: 2px solid rgba(133, 206, 54, 0.45);
+    outline-offset: 3px;
+  }
+
+  @media (min-width: 640px) {
+    .form-action-bar {
+      flex-direction: row;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+    }
+
+    .form-action-bar .primary-action {
+      width: auto;
+      min-width: 200px;
+      justify-content: center;
+    }
+  }
+</style>
+
+<div class="min-h-screen bg-slate-50" style="min-height: auto; padding: 6px 8px;">
+  <div class="mx-auto safe-bottom-spacing" style="max-width: 100%; padding-left: 0; padding-right: 0;">
+
+    {% if messages %}
+    <div class="mb-1">
+      {% for message in messages %}
+      <div class="bg-white rounded shadow-sm p-1 border-l-2 {% if message.tags == 'success' %}border-green-500 bg-green-50{% elif message.tags == 'error' %}border-red-500 bg-red-50{% elif message.tags == 'warning' %}border-yellow-500 bg-yellow-50{% else %}border-blue-500 bg-blue-50{% endif %}" data-message-tags="{{ message.tags }}">
+        <div class="flex items-center">
+          <div class="flex-shrink-0">
+            {% if message.tags == 'success' %}
+              <i class="fa fa-check-circle text-green-500 text-[10px]"></i>
+            {% elif message.tags == 'error' %}
+              <i class="fa fa-exclamation-circle text-red-500 text-[10px]"></i>
+            {% elif message.tags == 'warning' %}
+              <i class="fa fa-exclamation-triangle text-yellow-500 text-[10px]"></i>
+            {% else %}
+              <i class="fa fa-info-circle text-blue-500 text-[10px]"></i>
+            {% endif %}
+          </div>
+          <div class="ml-1">
+            <p class="text-[9px] font-medium {% if message.tags == 'success' %}text-green-800{% elif message.tags == 'error' %}text-red-800{% elif message.tags == 'warning' %}text-yellow-800{% else %}text-blue-800{% endif %}">
+              {{ message }}
+            </p>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+      <div class="px-3 py-2 border-b border-gray-200">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i class="fa fa-file-text-o text-slate-700 text-sm"></i>
+            <h1 class="text-sm font-semibold text-gray-800">{% trans "Nueva Liquidación de Compra" %}</h1>
+          </div>
+          <a href="{% url 'inventario:liquidaciones_compra_listar' %}" class="inline-flex items-center gap-2 px-3 py-1.5 border border-gray-300 rounded bg-white hover:bg-gray-50 !text-black text-sm !font-bold !opacity-100" style="text-decoration: none !important;">
+            <i class="fa fa-arrow-left text-[12px] !text-black !opacity-100"></i>
+            <span>{% trans "Volver" %}</span>
+          </a>
+        </div>
+      </div>
+
+      <form method="post" novalidate class="p-2 sm:p-2 space-y-1.5" id="form_liquidacion" onsubmit="return prepararEnvioLiquidacion()">
+        {% csrf_token %}
+        {{ form.proveedor }}
+        {{ form.secuencia_config_id }}
+        {{ form.retencion_iva_porcentaje }}
+        {{ form.retencion_renta_porcentaje }}
+        {% for error in form.proveedor.errors %}
+          <p class="form-error">{{ error }}</p>
+        {% endfor %}
+
+        {% if form.non_field_errors %}
+        <div class="bg-red-50 border border-red-200 rounded p-1">
+          {% for error in form.non_field_errors %}
+            <p class="form-error text-[9px]">{{ error }}</p>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <section>
+          <div class="flex items-center pb-1 border-b border-gray-200 mb-1">
+            <i class="fa fa-user text-slate-600 text-[9px] mr-1"></i>
+            <h2 class="text-[10px] font-semibold text-gray-800">{% trans "Datos del Proveedor" %}</h2>
+          </div>
+
+          <div id="proveedor-identificacion-messages" class="hidden mb-1 rounded border-l-2 px-1.5 py-1 flex items-center gap-1 text-[8px] bg-white shadow-sm">
+            <i id="proveedor-identificacion-message-icon" class="fa fa-info-circle text-blue-500 text-[8px]"></i>
+            <span id="proveedor-identificacion-message-text" class="text-blue-800 font-medium"></span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-1">
+            {% with field=form.beneficiario_tipo_identificacion %}
+            <div class="group hidden">
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.beneficiario_identificacion %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+                <span class="text-red-500">*</span>
+                <span id="loading-identificacion-proveedor" class="hidden ml-1 inline-flex items-center gap-0.5 text-gray-500" style="display:none;">
+                  <i class="fa fa-spinner fa-spin text-[8px]"></i>
+                  <span class="text-[8px] font-medium">{% trans "Consultando" %}...</span>
+                </span>
+              </label>
+              <div class="flex items-center gap-1">
+                <div class="flex-1">
+                  {{ field }}
+                </div>
+                <button type="button" id="buscar-identificacion-proveedor" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-gray-800 text-white text-[8px] font-semibold rounded hover:bg-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-600 transition-colors">
+                  <i class="fa fa-search text-[7px]"></i>
+                  <span>{% trans "Buscar" %}</span>
+                </button>
+              </div>
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.beneficiario_nombre %}
+            <div class="group md:col-span-2">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+                <span class="text-red-500">*</span>
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.beneficiario_direccion %}
+            <div class="group md:col-span-2">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.beneficiario_correo %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.beneficiario_telefono %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+          </div>
+        </section>
+
+        <section>
+          <div class="flex items-center pb-1 border-b border-gray-200 mb-1">
+            <i class="fa fa-id-card-o text-slate-600 text-[9px] mr-1"></i>
+            <h2 class="text-[10px] font-semibold text-gray-800">{% trans "Datos Generales" %}</h2>
+          </div>
+
+          {% if secuencia_info %}
+          <p class="mb-1 text-[9px] text-slate-600">
+            <span class="font-semibold text-slate-700">{% trans "Secuencia aplicada automáticamente" %}:</span>
+            <span class="ml-1">{% trans "Establecimiento" %}: {{ secuencia_info.establecimiento_str }} · {% trans "Punto de emisión" %}: {{ secuencia_info.punto_emision_str }} · {% trans "Secuencial sugerido" %}: {{ secuencia_info.valor_str }}</span>
+          </p>
+          {% else %}
+          <p class="mb-1 text-[9px] text-amber-600">
+            <span class="font-semibold">{% trans "No hay secuencia configurada" %}</span>
+            <span class="ml-1">{% trans "Configure una secuencia activa para continuar con la emisión de liquidaciones." %}</span>
+          </p>
+          {% endif %}
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-1">
+            {% with field=form.fecha_emision %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}{% if field.field.required %}<span class="text-red-500">*</span>{% endif %}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.forma_pago_simple %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}<span class="text-red-500">*</span>
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.establecimiento %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.punto_emision %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.secuencia %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.almacen %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.sustento_tributario %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                Sustento Tributario
+              </label>
+              <select id="{{ field.id_for_label }}" name="{{ field.name }}" class="form-control">
+                <option value="01">01 Crédito Tributario Para Declaraciones</option>
+                <option value="02">02 Costo o Gasto Para Declaración De Ir (Servicios Y Bienes Distintos De Inventarios Y Activos Fijos)</option>
+                <option value="03">03 Activo Fijo - Crédito Tributario Para Declaraciones De IVA</option>
+                <option value="04">04 Activo Fijo - Costo O Gasto Para Declaración De Ir</option>
+                <option value="05">05 Liquidación Gastos De Viaje, Hospedaje Y Alimentación Gastos Ir (A Nombre De Empleados Y No De La Empresa)</option>
+                <option value="06">06 Inventario - Crédito Tributario Para Declaraciones De IVA</option>
+                <option value="07">07 Inventario - Costos O Gastos Para Declaración De Ir</option>
+                <option value="08">08 Valor Pagado Para Solicitar Reembolso De Gasto (Intermediario)</option>
+                <option value="14">14 Valores Facturados Por Socios A Operadoras De Transporte (Que No Constituyen Gastos De Dicha Operadora)</option>
+              </select>
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.tipo_liquidacion %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.concepto %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+
+            {% with field=form.autorizacion %}
+            <div class="group">
+              <label for="{{ field.id_for_label }}" class="block text-[9px] font-medium text-gray-700">
+                {{ field.label }}
+              </label>
+              {{ field }}
+              {% for error in field.errors %}<p class="form-error text-[8px]">{{ error }}</p>{% endfor %}
+            </div>
+            {% endwith %}
+          </div>
+        </section>
+
+        {{ pago_formset.management_form }}
+        <div id="formas-pago-container" class="hidden">
+          {% for pago_form in pago_formset %}
+            {% include "inventario/liquidacion_compra/_forma_pago_form.html" with form=pago_form index=forloop.counter0 numero=forloop.counter can_delete=pago_formset.can_delete %}
+          {% empty %}
+            {% with form=pago_formset.empty_form %}
+              {% include "inventario/liquidacion_compra/_forma_pago_form.html" with form=form index=0 numero=1 can_delete=pago_formset.can_delete %}
+            {% endwith %}
+          {% endfor %}
+        </div>
+
+        <section>
+          <div class="flex items-center pb-1 border-b border-gray-200 mb-1">
+            <i class="fa fa-list text-slate-600 text-[9px] mr-1"></i>
+            <h2 class="text-[10px] font-semibold text-gray-800">{% trans "Detalles" %}</h2>
+          </div>
+
+          {{ detalle_formset.management_form }}
+          <input type="hidden" name="productos_snapshot" id="productos_snapshot" value="">
+          <div id="detalles-hidden" style="display:none;"></div>
+
+          {% if detalle_formset.non_form_errors %}
+          <div class="bg-red-50 border border-red-200 text-red-700 text-[9px] rounded px-1 py-0.5 mb-1">
+            {% for error in detalle_formset.non_form_errors %}
+              <p class="font-medium">{{ error }}</p>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {% if detalle_formset.errors %}
+          <div class="bg-red-50 border border-red-200 text-red-700 text-[9px] rounded px-1 py-0.5 mb-1 space-y-0.5">
+            {% for form_detalle in detalle_formset %}
+              {% if form_detalle.errors %}
+                <div>
+                  <strong class="block">{% trans "Detalle" %} #{{ forloop.counter }}:</strong>
+                  {% for field, errors in form_detalle.errors.items %}
+                    {% for error in errors %}
+                      <span class="block">{{ field|capfirst }}: {{ error }}</span>
+                    {% endfor %}
+                  {% endfor %}
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <div class="bg-gray-50 rounded p-1 border border-gray-200 mb-1">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-1 items-end">
+              <div class="md:col-span-3">
+                <label for="codigo_producto" class="block text-[9px] font-medium text-gray-700">{% trans "Código" %}</label>
+                <input type="text" id="codigo_producto" name="codigo_producto" placeholder="{% trans "Código" %}">
+              </div>
+              <div class="md:col-span-7">
+                <label for="producto" class="block text-[9px] font-medium text-gray-700">{% trans "Producto" %}</label>
+                <input type="text" id="producto" name="producto" class="bg-gray-100" placeholder="{% trans "Resultado" %}" disabled data-precio="0" data-database-id="" data-tipo="producto" data-iva-percent="0.12">
+              </div>
+              <div class="md:col-span-2 flex gap-1">
+                <button type="button" onclick="buscarProducto()" id="btnBuscar" class="flex-1 inline-flex items-center justify-center px-2 py-1 border border-gray-300 text-[9px] font-medium rounded text-gray-700 bg-white hover:bg-gray-50">
+                  <i class="fa fa-search text-[8px]"></i>
+                </button>
+                <button type="button" onclick="agregarProducto()" id="btnAgregar" class="flex-1 inline-flex items-center justify-center px-2 py-1 text-[9px] font-medium rounded text-white bg-green-600 hover:bg-green-700">
+                  <i class="fa fa-plus text-[8px]"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="detalle-contenido">
+            <div class="detalle-tabla-wrapper">
+              <div class="bg-white rounded border border-gray-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                  <table class="min-w-full divide-y divide-gray-200" id="tabla-productos">
+                    <thead class="bg-gray-50">
+                      <tr>
+                        <th class="px-1 py-0.5 text-left text-[8px] font-medium text-gray-500 uppercase">{% trans "Código" %}</th>
+                        <th class="px-1 py-0.5 text-left text-[8px] font-medium text-gray-500 uppercase">{% trans "Descripción" %}</th>
+                        <th class="px-1 py-0.5 text-center text-[8px] font-medium text-gray-500 uppercase">{% trans "Cant." %}</th>
+                        <th class="px-1 py-0.5 text-right text-[8px] font-medium text-gray-500 uppercase">{% trans "P. Unit." %}</th>
+                        <th class="px-1 py-0.5 text-right text-[8px] font-medium text-gray-500 uppercase">{% trans "Subtotal" %}</th>
+                        <th class="px-1 py-0.5 text-center text-[8px] font-medium text-gray-500 uppercase">{% trans "Acción" %}</th>
+                      </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                      <!-- Filas dinámicas -->
+                    </tbody>
+                    <tfoot class="bg-gray-50">
+                      <tr>
+                        <td colspan="4" class="px-1 py-0.5 text-right text-[9px] font-semibold text-gray-900">{% trans "Total" %}:</td>
+                        <td class="px-1 py-0.5 text-right text-[10px] font-bold text-gray-900" id="total-general">$0.00</td>
+                        <td class="px-1 py-0.5"></td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <div id="tabla-vacia" class="p-1 text-[9px] text-gray-500">
+                  {% trans "Sin productos." %}
+                </div>
+              </div>
+            </div>
+            <aside class="detalle-totales" aria-labelledby="resumen-totales">
+              <h3 id="resumen-totales">{% trans "Resumen" %}</h3>
+              <dl>
+                <dt>{% trans "Sub Total" %}</dt><dd id="resumen-subtotal">0,00</dd>
+                <dt>{% trans "Descuento" %}</dt><dd id="resumen-descuento">0,00</dd>
+                <dt>{% trans "SubTotal Neto" %}</dt><dd id="resumen-subtotal-neto" class="destacado">0,00</dd>
+                <div class="separador" role="presentation"></div>
+                <dt>{% trans "Base IVA dif. 0%" %}</dt><dd id="resumen-base-dif">0,00</dd>
+                <dt>{% trans "Base IVA 5%" %}</dt><dd id="resumen-base-5">0,00</dd>
+                <dt>{% trans "Base IVA 0%" %}</dt><dd id="resumen-base-0">0,00</dd>
+                <dt>{% trans "Base No Obj. IVA" %}</dt><dd id="resumen-base-no-obj">0,00</dd>
+                <dt>{% trans "Base Exento IVA" %}</dt><dd id="resumen-base-exento">0,00</dd>
+                <dt>{% trans "ICE" %}</dt><dd id="resumen-ice">0,00</dd>
+                <dt>{% trans "Total IVA" %}</dt><dd id="resumen-total-iva" class="destacado">0,00</dd>
+                <dt>{% trans "Total" %}</dt><dd id="resumen-total" class="destacado">0,00</dd>
+                <dt>{% trans "IVA Presuntivo" %}</dt><dd id="resumen-iva-presuntivo">0,00</dd>
+                <dt>{% trans "IR Presuntivo/IRBP" %}</dt><dd id="resumen-ir-presuntivo">0,00</dd>
+                <div class="separador" role="presentation"></div>
+                <dt>{% trans "Ret. IVA" %}</dt><dd id="resumen-ret-iva">0,00</dd>
+                <dt>{% trans "Ret. Renta" %}</dt><dd id="resumen-ret-renta">0,00</dd>
+                <dt>{% trans "Cant. Items" %}</dt><dd id="resumen-cant-items">0</dd>
+                <dt>{% trans "Total Cant." %}</dt><dd id="resumen-total-cant">0,00</dd>
+                <p class="nota">{% trans "Valores expresados en USD." %}</p>
+              </dl>
+            </aside>
+          </div>
+
+          <!-- Modal de selección de productos/servicios -->
+          <div id="modal-lista-productos" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1050;">
+            <div style="background:#fff; width:95%; max-width:980px; max-height:85vh; overflow:hidden; border-radius:6px; box-shadow:0 10px 25px rgba(0,0,0,.2); margin:40px auto;">
+              <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-bottom:1px solid #e5e7eb;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <i class="fa fa-list-alt" aria-hidden="true"></i>
+                  <strong>{% trans "Seleccionar producto o servicio" %}</strong>
+                </div>
+                <button type="button" id="modal-btn-cerrar" class="inline-flex items-center px-2 py-1 border border-gray-300 lc-text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">
+                  <i class="fa fa-times"></i>
+                </button>
+              </div>
+              <div style="padding:10px 12px; border-bottom:1px solid #e5e7eb; display:flex; gap:8px; align-items:center;">
+                <label style="margin:0; font-size:.85rem;">{% trans "Buscar" %}:</label>
+                <input id="modal-buscar-input" type="text" placeholder="{% trans "Código o nombre (parcial o completo)" %}" style="flex:1; min-width:160px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px;">
+                <button type="button" id="modal-buscar-btn" class="inline-flex items-center px-3 py-1 border border-transparent lc-text-xs font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700">
+                  <i class="fa fa-search mr-1"></i> {% trans "Buscar" %}
+                </button>
+              </div>
+              <div class="table-responsive" style="max-height:65vh; overflow:auto;">
+                <table class="min-w-full divide-y divide-gray-200" style="margin:0;">
+                  <thead class="bg-gray-50">
+                    <tr>
+                      <th style="width:40px; padding: 8px; text-align: center; font-size: 11px;">✓</th>
+                      <th style="width:140px; padding: 8px; text-align: left; font-size: 11px;">{% trans "Código" %}</th>
+                      <th style="padding: 8px; text-align: left; font-size: 11px;">{% trans "Descripción" %}</th>
+                      <th style="width:110px; padding: 8px; text-align: right; font-size: 11px;">{% trans "Precio" %}</th>
+                      <th style="width:110px; padding: 8px; text-align: right; font-size: 11px;">{% trans "Precio c/IVA" %}</th>
+                    </tr>
+                  </thead>
+                  <tbody id="modal-lista-tbody" class="bg-white divide-y divide-gray-200"></tbody>
+                </table>
+              </div>
+              <div id="modal-lista-vacio" style="display:none; padding:16px; color:#64748b; text-align:center;">
+                <i class="fa fa-inbox" style="font-size: 48px; opacity: 0.3; display: block; margin-bottom: 10px;"></i>
+                {% trans "Sin resultados." %}
+              </div>
+            </div>
+            <!-- loader simple -->
+            <div id="modal-loader" style="position:absolute; inset:0; display:none; align-items:center; justify-content:center; background: rgba(255,255,255,0.8);">
+              <div style="border: 4px solid #f3f4f6; border-top: 4px solid #3b82f6; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite;"></div>
+            </div>
+          </div>
+
+          <style>
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+          </style>
+        </section>
+
+        {{ campo_adicional_formset.management_form }}
+        <div id="campos-adicionales-hidden" style="display:none;">
+          {% for form_extra in campo_adicional_formset %}
+            {% for hidden in form_extra.hidden_fields %}{{ hidden }}{% endfor %}
+            {% for field in form_extra.visible_fields %}
+              {{ field }}
+            {% endfor %}
+            {% if form_extra.can_delete %}{{ form_extra.DELETE }}{% endif %}
+          {% endfor %}
+        </div>
+
+        <div class="form-action-bar">
+          <button
+            id="btn-guardar-liquidacion"
+            type="submit"
+            class="primary-action inline-flex items-center justify-center gap-2 px-5 py-2 text-white font-semibold uppercase transition-transform duration-200"
+          >
+            <i class="fa fa-save text-[14px]"></i>
+            <span>{% trans "Emitir liquidación" %}</span>
+          </button>
+          <a
+            href="{% url 'inventario:liquidaciones_compra_listar' %}"
+            class="secondary-action cancel-action"
+            aria-label="{% trans 'Cancelar' %}"
+            title="{% trans 'Cancelar' %}"
+          >
+            <i class="fa fa-times" aria-hidden="true"></i>
+            <span>{% trans "Cancelar" %}</span>
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+    {% endblock %}
+
+    {% block extra_js %}
+    <script>
+    'use strict';
+
+    const MSG_PROV_IDENT_EMPTY = '{{ _("Ingrese la identificación antes de consultar.")|escapejs }}';
+    const MSG_PROV_TIPO_INVALIDO = '{{ _("Para Liquidación de Compra solo aplica Cédula (05).")|escapejs }}';
+    const MSG_PROV_LONGITUD_INVALIDA = '{{ _("La identificación ingresada no tiene el número de dígitos esperado.")|escapejs }}';
+    const MSG_PROV_RUC_NO_PERMITIDO = '{{ _("Si la identificación tiene 13 dígitos (RUC), corresponde Factura y no Liquidación de Compra.")|escapejs }}';
+    const MSG_PROV_NO_RESULTADOS = '{{ _("No se encontraron datos para la identificación ingresada.")|escapejs }}';
+    const MSG_PROV_ERROR = '{{ _("No se pudo consultar la identificación. Inténtelo nuevamente.")|escapejs }}';
+    const MSG_PROV_EXITO = '{{ _("Datos del proveedor cargados correctamente.")|escapejs }}';
+
+    let proveedorMensajeTimeoutId = null;
+
+    function mostrarMensajeProveedor(mensaje, tipo = 'info') {
+      const contenedor = document.getElementById('proveedor-identificacion-messages');
+      const texto = document.getElementById('proveedor-identificacion-message-text');
+      const icono = document.getElementById('proveedor-identificacion-message-icon');
+      if (!contenedor || !texto || !icono) {
+        return;
+      }
+
+      const estilos = {
+        success: {
+          border: 'border-green-500',
+          fondo: 'bg-green-50',
+          texto: 'text-green-800',
+          icono: 'fa-check-circle',
+          iconoColor: 'text-green-500',
+        },
+        warning: {
+          border: 'border-yellow-500',
+          fondo: 'bg-yellow-50',
+          texto: 'text-yellow-800',
+          icono: 'fa-exclamation-triangle',
+          iconoColor: 'text-yellow-500',
+        },
+        danger: {
+          border: 'border-red-500',
+          fondo: 'bg-red-50',
+          texto: 'text-red-800',
+          icono: 'fa-exclamation-circle',
+          iconoColor: 'text-red-500',
+        },
+        info: {
+          border: 'border-blue-500',
+          fondo: 'bg-blue-50',
+          texto: 'text-blue-800',
+          icono: 'fa-info-circle',
+          iconoColor: 'text-blue-500',
+        },
+      };
+
+      const config = estilos[tipo] || estilos.info;
+      contenedor.className = `mb-1 rounded border-l-2 px-1.5 py-1 flex items-center gap-1 text-[8px] shadow-sm ${config.fondo} ${config.border}`;
+      texto.textContent = mensaje;
+      texto.className = `text-[8px] font-medium ${config.texto}`;
+      icono.className = `fa ${config.icono} ${config.iconoColor} text-[8px]`;
+      contenedor.classList.remove('hidden');
+
+      if (proveedorMensajeTimeoutId) {
+        clearTimeout(proveedorMensajeTimeoutId);
+      }
+      proveedorMensajeTimeoutId = setTimeout(() => {
+        ocultarMensajeProveedor();
+      }, 5000);
+    }
+
+    function ocultarMensajeProveedor() {
+      const contenedor = document.getElementById('proveedor-identificacion-messages');
+      if (contenedor) {
+        contenedor.classList.add('hidden');
+      }
+    }
+
+    function limpiarCamposProveedor() {
+      ['id_beneficiario_nombre', 'id_beneficiario_direccion', 'id_beneficiario_correo', 'id_beneficiario_telefono'].forEach((id) => {
+        const campo = document.getElementById(id);
+        if (campo) {
+          campo.value = '';
+        }
+      });
+    }
+
+    async function consultarIdentificacionProveedor(identificacion, tipo) {
+      const indicador = document.getElementById('loading-identificacion-proveedor');
+      if (indicador) {
+        indicador.classList.remove('hidden');
+        indicador.style.display = 'inline-flex';
+      }
+      ocultarMensajeProveedor();
+
+      try {
+        const response = await fetch(`/inventario/consultar-identificacion/?identificacion=${encodeURIComponent(identificacion)}&tipo=${encodeURIComponent(tipo)}`);
+        if (!response.ok) {
+          throw new Error('Respuesta inválida');
+        }
+        const data = await response.json();
+
+        if (indicador) {
+          indicador.classList.add('hidden');
+          indicador.style.display = 'none';
+        }
+
+        if (data.error) {
+          mostrarMensajeProveedor(data.message || MSG_PROV_NO_RESULTADOS, 'warning');
+          limpiarCamposProveedor();
+          return false;
+        }
+
+        const campos = {
+          id_beneficiario_nombre: data.razon_social || data.nombre_comercial || '',
+          id_beneficiario_direccion: data.direccion || '',
+          id_beneficiario_correo: data.correo || data.email || '',
+          id_beneficiario_telefono: data.telefono || data.celular || '',
+        };
+
+        Object.entries(campos).forEach(([id, valor]) => {
+          const campo = document.getElementById(id);
+          if (campo) {
+            campo.value = valor || '';
+          }
+        });
+
+        const tipoSelect = document.getElementById('id_beneficiario_tipo_identificacion');
+        if (tipoSelect) {
+          tipoSelect.value = tipo;
+        }
+
+        mostrarMensajeProveedor(MSG_PROV_EXITO, 'success');
+        return true;
+      } catch (error) {
+        console.error('Error consultando identificación del proveedor', error);
+        if (indicador) {
+          indicador.classList.add('hidden');
+          indicador.style.display = 'none';
+        }
+        mostrarMensajeProveedor(MSG_PROV_ERROR, 'danger');
+        return false;
+      }
+    }
+
+    function inicializarBusquedaProveedor() {
+      const botonBuscar = document.getElementById('buscar-identificacion-proveedor');
+      const identificacionInput = document.getElementById('id_beneficiario_identificacion');
+      const tipoSelect = document.getElementById('id_beneficiario_tipo_identificacion');
+
+      if (!botonBuscar || !identificacionInput || !tipoSelect) {
+        return;
+      }
+
+      let consultaEnProgreso = false;
+
+      // En liquidación de compra solo se permite cédula de 10 dígitos.
+      function detectarTipoIdentificacion(identificacion) {
+        return identificacion.length === 10 ? '05' : null;
+      }
+
+      // Listener para detectar cuando se ingresa la identificación completa
+      identificacionInput.addEventListener('input', () => {
+        // Solo permitir dígitos y máximo 10 caracteres en la caja.
+        identificacionInput.value = (identificacionInput.value || '').replace(/\D/g, '').slice(0, 10);
+
+        const identificacion = identificacionInput.value.trim();
+        const tipo = detectarTipoIdentificacion(identificacion);
+        
+        // Solo sincroniza el tipo; no consulta API automáticamente.
+        if (tipo) {
+          tipoSelect.value = tipo;
+        }
+      });
+
+      // Mantener el botón de búsqueda manual
+      botonBuscar.addEventListener('click', async (event) => {
+        event.preventDefault();
+
+        if (consultaEnProgreso) {
+          return;
+        }
+
+        const identificacion = identificacionInput.value.trim();
+        
+        if (!identificacion) {
+          mostrarMensajeProveedor(MSG_PROV_IDENT_EMPTY, 'warning');
+          identificacionInput.focus();
+          return;
+        }
+
+        if (identificacion.length === 13) {
+          mostrarMensajeProveedor(MSG_PROV_RUC_NO_PERMITIDO, 'warning');
+          identificacionInput.focus();
+          return;
+        }
+
+        const tipo = detectarTipoIdentificacion(identificacion);
+        if (!tipo) {
+          mostrarMensajeProveedor('Ingrese una cédula válida de 10 dígitos', 'warning');
+          identificacionInput.focus();
+          return;
+        }
+
+        tipoSelect.value = tipo;
+
+        consultaEnProgreso = true;
+        botonBuscar.disabled = true;
+        botonBuscar.classList.add('opacity-70', 'cursor-not-allowed');
+
+        try {
+          await consultarIdentificacionProveedor(identificacion, tipo);
+        } finally {
+          consultaEnProgreso = false;
+          botonBuscar.disabled = false;
+          botonBuscar.classList.remove('opacity-70', 'cursor-not-allowed');
+        }
+      });
+
+      // Evitar consulta con Enter: solo con clic en "Buscar".
+      identificacionInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+        }
+      });
+    }
+
+    const MSG_BUSCA_PRODUCTO = '{{ _("Debe buscar un producto válido antes de agregarlo.")|escapejs }}';
+    const MSG_PRECIO_INVALIDO = '{{ _("El precio del producto no es válido.")|escapejs }}';
+    const MSG_DUPLICADO = '{{ _("Este producto ya ha sido agregado.")|escapejs }}';
+    const MSG_CANTIDAD_INVALIDA = '{{ _("Ingrese una cantidad válida.")|escapejs }}';
+    const MSG_NO_ENCONTRADO = '{{ _("Producto o servicio no encontrado.")|escapejs }}';
+    const MSG_ERROR_BUSCAR = '{{ _("Error al buscar el producto. Inténtelo de nuevo.")|escapejs }}';
+    const MSG_SIN_PRODUCTOS = '{{ _("Debe agregar al menos un producto o servicio.")|escapejs }}';
+    const TEXT_ELIMINAR = '{{ _("Eliminar")|escapejs }}';
+
+    const productosAgregados = [];
+    let contadorProductos = 0;
+
+    const productosIniciales = (() => {
+      try {
+        return JSON.parse('{{ productos_json|default:"[]"|escapejs }}');
+      } catch (e) {
+        return [];
+      }
+    })();
+
+    const PRODUCTOS_STORAGE_KEY = `liquidacion_compra_productos:${window.location.pathname}`;
+
+    function guardarProductosPersistidos() {
+      try {
+        if (!('localStorage' in window)) {
+          return;
+        }
+        if (productosAgregados.length) {
+          localStorage.setItem(PRODUCTOS_STORAGE_KEY, JSON.stringify(productosAgregados));
+        } else {
+          localStorage.removeItem(PRODUCTOS_STORAGE_KEY);
+        }
+      } catch (error) {
+        console.warn('No se pudo guardar productos en localStorage', error);
+      }
+    }
+
+    function cargarProductosPersistidos() {
+      try {
+        if (!('localStorage' in window)) {
+          return [];
+        }
+        const raw = localStorage.getItem(PRODUCTOS_STORAGE_KEY);
+        if (!raw) {
+          return [];
+        }
+        const data = JSON.parse(raw);
+        return Array.isArray(data) ? data : [];
+      } catch (error) {
+        console.warn('No se pudo leer productos de localStorage', error);
+        return [];
+      }
+    }
+
+    function toNumber(value, fallback = 0) {
+      const num = parseFloat(value);
+      return Number.isFinite(num) ? num : fallback;
+    }
+
+    function roundN(value, decimals) {
+      const factor = Math.pow(10, decimals);
+      return Math.round(toNumber(value, 0) * factor) / factor;
+    }
+
+    function round2(value) {
+      return roundN(value, 2);
+    }
+
+    function round6(value) {
+      return roundN(value, 6);
+    }
+
+    function formatDecimal(value, decimals) {
+      return roundN(value, decimals).toFixed(decimals);
+    }
+
+    function formatNumber(value, decimals = 2) {
+      const numero = roundN(value, decimals);
+      try {
+        return Number(numero).toLocaleString('es-EC', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        });
+      } catch (error) {
+        return numero.toFixed(decimals);
+      }
+    }
+
+
+
+    const IVA_CODE_PERCENT_MAP = Object.freeze({
+      '0': 0,
+      '5': 0.05,
+      '2': 0.12,
+      '10': 0.13,
+      '3': 0.14,
+      '4': 0.15,
+      '9': 0.15,
+      '8': 0.08,
+      '6': 0,
+      '7': 0,
+    });
+
+    function normalizarCodigoIva(codigo, ivaPercent) {
+      if (codigo !== undefined && codigo !== null && String(codigo).trim() !== '') {
+        return String(codigo).trim();
+      }
+      const porcentaje = toNumber(ivaPercent, 0);
+      let mejorCodigo = '0';
+      let diferenciaMinima = Number.POSITIVE_INFINITY;
+      Object.entries(IVA_CODE_PERCENT_MAP).forEach(([cod, valor]) => {
+        const diferencia = Math.abs(valor - porcentaje);
+        if (diferencia < diferenciaMinima) {
+          diferenciaMinima = diferencia;
+          mejorCodigo = cod;
+        }
+      });
+      return mejorCodigo;
+    }
+
+    function leerFactorPorcentaje(ids, defaultValue) {
+      for (const id of ids) {
+        const elemento = document.getElementById(id);
+        if (!elemento) {
+          continue;
+        }
+        const dataset = elemento.dataset || {};
+        const fuentes = [
+          elemento.value,
+          dataset.valor,
+          dataset.porcentaje,
+          dataset.retencion,
+        ];
+        for (const fuente of fuentes) {
+          if (fuente === undefined || fuente === null || String(fuente).trim() === '') {
+            continue;
+          }
+          const numero = toNumber(fuente, NaN);
+          if (!Number.isNaN(numero)) {
+            return numero > 1 ? numero / 100 : numero;
+          }
+        }
+      }
+      return defaultValue;
+    }
+
+    function obtenerRetencionIvaPorcentaje() {
+      return leerFactorPorcentaje(
+        ['retencion_iva_porcentaje', 'ret_iva_porcentaje', 'id_retencion_iva_porcentaje', 'retencionIvaPorcentaje'],
+        1
+      );
+    }
+
+    function obtenerRetencionRentaPorcentaje() {
+      return leerFactorPorcentaje(
+        ['retencion_renta_porcentaje', 'ret_renta_porcentaje', 'id_retencion_renta_porcentaje', 'retencionRentaPorcentaje'],
+        0
+      );
+    }
+
+    function calcularResumenTotales() {
+      const resumen = {
+        subtotal: 0,
+        descuento: 0,
+        subtotalNeto: 0,
+        baseIvaDiferente: 0,
+        baseIva5: 0,
+        baseIva0: 0,
+        baseNoObj: 0,
+        baseExento: 0,
+        ice: 0,
+        totalIva: 0,
+        total: 0,
+        ivaPresuntivo: 0,
+        irPresuntivo: 0,
+        retIva: 0,
+        retRenta: 0,
+        items: productosAgregados.length,
+        totalCantidad: 0,
+      };
+
+      const retIvaFactor = obtenerRetencionIvaPorcentaje();
+      const retRentaFactor = obtenerRetencionRentaPorcentaje();
+
+      productosAgregados.forEach((item) => {
+        const cantidad = Math.max(0, toNumber(item.cantidad, 0));
+        const subtotalBrutoReferencia = toNumber(item.subtotalBruto, NaN);
+        const subtotalBruto = round2(
+          Number.isFinite(subtotalBrutoReferencia)
+            ? subtotalBrutoReferencia
+            : toNumber(item.precio, 0) * cantidad
+        );
+        const baseImponibleReferencia = toNumber(item.subtotal ?? item.baseImponible, NaN);
+        const baseImponible = round2(
+          Number.isFinite(baseImponibleReferencia) ? baseImponibleReferencia : Math.max(subtotalBruto, 0)
+        );
+        const descuentoItem = round2(Math.max(subtotalBruto - baseImponible, 0));
+
+        let ivaPercent = toNumber(item.ivaPercent, NaN);
+        if (!Number.isFinite(ivaPercent)) {
+          const codigoReferencia = item.ivaCodigo || item.iva_codigo || item.ivaCode || item.iva;
+          if (codigoReferencia && Object.prototype.hasOwnProperty.call(IVA_CODE_PERCENT_MAP, String(codigoReferencia))) {
+            ivaPercent = IVA_CODE_PERCENT_MAP[String(codigoReferencia)];
+          }
+        }
+        if (!Number.isFinite(ivaPercent)) {
+          ivaPercent = 0;
+        }
+
+        const ivaCodigo = normalizarCodigoIva(item.ivaCodigo || item.iva_codigo || item.ivaCode || item.iva, ivaPercent);
+        const ivaValor = round2(
+          toNumber(item.ivaValor ?? item.valorIva, baseImponible * Math.max(ivaPercent, 0))
+        );
+        const iceValor = round2(toNumber(item.valorIce ?? item.iceValor ?? item.ice ?? 0, 0));
+        const irbpValor = round2(toNumber(item.valorIrbp ?? item.irbpValor ?? item.irbp ?? 0, 0));
+        const ivaPresuntivoValor = round2(toNumber(item.ivaPresuntivo ?? item.iva_presuntivo ?? 0, 0));
+
+        resumen.subtotal += subtotalBruto;
+        resumen.descuento += descuentoItem;
+        resumen.totalIva += ivaValor;
+        resumen.ice += iceValor;
+        resumen.irPresuntivo += irbpValor;
+        resumen.ivaPresuntivo += ivaPresuntivoValor;
+        resumen.totalCantidad += cantidad;
+
+        switch (ivaCodigo) {
+          case '0':
+            resumen.baseIva0 += baseImponible;
+            break;
+          case '5':
+            resumen.baseIva5 += baseImponible;
+            break;
+          case '6':
+            resumen.baseNoObj += baseImponible;
+            break;
+          case '7':
+            resumen.baseExento += baseImponible;
+            break;
+          default:
+            resumen.baseIvaDiferente += baseImponible;
+            break;
+        }
+      });
+
+      resumen.subtotal = round2(resumen.subtotal);
+      resumen.descuento = round2(resumen.descuento);
+      resumen.subtotalNeto = round2(resumen.subtotal - resumen.descuento);
+      resumen.baseIvaDiferente = round2(resumen.baseIvaDiferente);
+      resumen.baseIva5 = round2(resumen.baseIva5);
+      resumen.baseIva0 = round2(resumen.baseIva0);
+      resumen.baseNoObj = round2(resumen.baseNoObj);
+      resumen.baseExento = round2(resumen.baseExento);
+      resumen.ice = round2(resumen.ice);
+      resumen.totalIva = round2(resumen.totalIva);
+      resumen.irPresuntivo = round2(resumen.irPresuntivo);
+      resumen.ivaPresuntivo = round2(resumen.ivaPresuntivo);
+      resumen.totalCantidad = round6(resumen.totalCantidad);
+      resumen.total = round2(resumen.subtotalNeto + resumen.ice + resumen.irPresuntivo + resumen.totalIva);
+      resumen.retIva = round2(resumen.totalIva * Math.max(retIvaFactor, 0));
+      resumen.retRenta = round2(resumen.subtotalNeto * Math.max(retRentaFactor, 0));
+      return resumen;
+    }
+
+    function actualizarPanelTotales(resumen) {
+      const asignar = (id, valor, opciones = {}) => {
+        const elemento = document.getElementById(id);
+        if (!elemento) {
+          return;
+        }
+        if (opciones.raw) {
+          elemento.textContent = valor;
+        } else {
+          elemento.textContent = formatNumber(valor, opciones.decimals ?? 2);
+        }
+      };
+
+      asignar('resumen-subtotal', resumen.subtotal);
+      asignar('resumen-descuento', resumen.descuento);
+      asignar('resumen-subtotal-neto', resumen.subtotalNeto);
+      asignar('resumen-base-dif', resumen.baseIvaDiferente);
+      asignar('resumen-base-5', resumen.baseIva5);
+      asignar('resumen-base-0', resumen.baseIva0);
+      asignar('resumen-base-no-obj', resumen.baseNoObj);
+      asignar('resumen-base-exento', resumen.baseExento);
+      asignar('resumen-ice', resumen.ice);
+      asignar('resumen-total-iva', resumen.totalIva);
+      asignar('resumen-total', resumen.total);
+      asignar('resumen-iva-presuntivo', resumen.ivaPresuntivo);
+      asignar('resumen-ir-presuntivo', resumen.irPresuntivo);
+      asignar('resumen-ret-iva', resumen.retIva);
+      asignar('resumen-ret-renta', resumen.retRenta);
+      asignar('resumen-cant-items', resumen.items, { raw: true });
+      asignar('resumen-total-cant', resumen.totalCantidad);
+    }
+
+    function crearHiddenInput(name, value) {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = value;
+      return input;
+    }
+
+    function actualizarCamposOcultos() {
+      const container = document.getElementById('detalles-hidden');
+      if (!container) return;
+      container.innerHTML = '';
+      productosAgregados.forEach((item, index) => {
+        container.appendChild(crearHiddenInput(`detalles-${index}-id`, item.formId || ''));
+        container.appendChild(crearHiddenInput(`detalles-${index}-producto`, item.tipo === 'producto' ? (item.databaseId || '') : ''));
+        container.appendChild(crearHiddenInput(`detalles-${index}-servicio`, item.tipo === 'servicio' ? (item.databaseId || '') : ''));
+        container.appendChild(crearHiddenInput(`detalles-${index}-descripcion`, item.descripcion || item.nombre || item.codigo || ''));
+        container.appendChild(crearHiddenInput(`detalles-${index}-unidad_medida`, item.unidad || ''));
+        container.appendChild(crearHiddenInput(`detalles-${index}-cantidad`, formatDecimal(item.cantidad, 6)));
+        container.appendChild(crearHiddenInput(`detalles-${index}-costo`, formatDecimal(item.precio, 6)));
+        container.appendChild(crearHiddenInput(`detalles-${index}-descuento`, formatDecimal(item.descuento || 0, 2)));
+        container.appendChild(crearHiddenInput(`detalles-${index}-codigo_iva`, item.ivaCodigo || ''));
+        container.appendChild(
+          crearHiddenInput(`detalles-${index}-tarifa_iva`, formatDecimal(item.ivaPercent ?? 0, 4))
+        );
+        container.appendChild(crearHiddenInput(`detalles-${index}-valor_iva`, formatDecimal(item.ivaValor ?? 0, 2)));
+        container.appendChild(crearHiddenInput(`detalles-${index}-valor_ice`, formatDecimal(item.valorIce ?? 0, 2)));
+        container.appendChild(crearHiddenInput(`detalles-${index}-valor_irbp`, formatDecimal(item.valorIrbp ?? 0, 2)));
+        container.appendChild(
+          crearHiddenInput(
+            `detalles-${index}-precio_unitario_con_impuestos`,
+            formatDecimal(item.precioUnitarioConImpuestos ?? item.precioConIva ?? 0, 6)
+          )
+        );
+        container.appendChild(
+          crearHiddenInput(`detalles-${index}-total_con_impuestos`, formatDecimal(item.totalConIva ?? 0, 2))
+        );
+        container.appendChild(crearHiddenInput(`detalles-${index}-DELETE`, ''));
+      });
+      const totalForms = document.getElementById('id_detalles-TOTAL_FORMS');
+      if (totalForms) {
+        totalForms.value = productosAgregados.length;
+      }
+      const snapshot = document.getElementById('productos_snapshot');
+      if (snapshot) {
+        snapshot.value = JSON.stringify(productosAgregados);
+      }
+      guardarProductosPersistidos();
+    }
+
+    function actualizarTotal() {
+      const resumen = calcularResumenTotales();
+      const total = resumen.total;
+      const totalCell = document.getElementById('total-general');
+      if (totalCell) {
+        totalCell.textContent = `$${formatNumber(total)}`;
+      }
+      actualizarPanelTotales(resumen);
+    }
+
+    function actualizarEstadoTabla() {
+      const placeholder = document.getElementById('tabla-vacia');
+      if (!placeholder) return;
+      placeholder.style.display = productosAgregados.length ? 'none' : 'block';
+    }
+
+    function construirPrecioHTML(item) {
+      const ivaValor = round2(item.precioConIva - item.precio);
+      const ivaPercent = Math.round(toNumber(item.ivaPercent, 0) * 100);
+      return `
+        <div>Base: $${round2(item.precio).toFixed(2)}</div>
+        <div class="lc-text-xs text-gray-500">IVA ${ivaPercent}%: $${ivaValor.toFixed(2)}</div>
+        <div class="font-bold">Total: $${round2(item.precioConIva).toFixed(2)}</div>
+      `;
+    }
+
+    function construirSubtotalHTML(item) {
+      const base = round2(item.subtotal ?? 0);
+      const impuestos = round2(
+        toNumber(item.ivaValor ?? item.valorIva ?? 0, 0) +
+        toNumber(item.valorIce ?? item.iceValor ?? 0, 0) +
+        toNumber(item.valorIrbp ?? item.irbpValor ?? 0, 0)
+      );
+      const total = round2(base + impuestos);
+      return `
+        <div>Base: $${base.toFixed(2)}</div>
+        <div class="lc-text-xs text-gray-500">Impuestos: $${impuestos.toFixed(2)}</div>
+        <div class="font-bold">Total: $${total.toFixed(2)}</div>
+      `;
+    }
+
+    function renderFila(producto) {
+      const tbody = document.querySelector('#tabla-productos tbody');
+      if (!tbody) return;
+
+      const fila = document.createElement('tr');
+      fila.dataset.uid = String(producto.uid);
+      fila.innerHTML = `
+        <td>${producto.codigo || ''}</td>
+        <td>${producto.nombre || ''}</td>
+        <td class="cantidad">
+          <div class="inline-flex items-center gap-1">
+            <button type="button" class="qty-btn" data-action="minus" aria-label="-">-</button>
+            <input type="number" min="0.01" step="0.01" value="${formatDecimal(producto.cantidad, 2)}" class="w-16 text-center border rounded cantidad-input" />
+            <button type="button" class="qty-btn" data-action="plus" aria-label="+">+</button>
+          </div>
+        </td>
+        <td class="precio">${construirPrecioHTML(producto)}</td>
+        <td class="subtotal">${construirSubtotalHTML(producto)}</td>
+        <td class="accion">
+          <button type="button" class="btn btn-danger btn-sm" data-action="delete" title="${TEXT_ELIMINAR}">
+            <i class="fa fa-trash"></i>
+            <span class="lc-sr-only">${TEXT_ELIMINAR}</span>
+          </button>
+        </td>
+      `;
+
+      tbody.appendChild(fila);
+
+      const inputCantidad = fila.querySelector('.cantidad-input');
+      const botones = fila.querySelectorAll('.qty-btn');
+      const btnEliminar = fila.querySelector('[data-action="delete"]');
+
+      if (inputCantidad) {
+        inputCantidad.addEventListener('change', () => {
+          const valor = toNumber(inputCantidad.value, producto.cantidad);
+          if (valor <= 0) {
+            inputCantidad.value = formatDecimal(producto.cantidad, 2);
+            alert(MSG_CANTIDAD_INVALIDA);
+            return;
+          }
+          actualizarCantidad(producto.uid, valor);
+        });
+        inputCantidad.addEventListener('input', () => {
+          if (toNumber(inputCantidad.value, 0) <= 0) {
+            inputCantidad.value = '';
+          }
+        });
+      }
+
+      botones.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const delta = btn.dataset.action === 'plus' ? 1 : -1;
+          const nueva = round6(toNumber(inputCantidad.value || producto.cantidad, producto.cantidad) + delta);
+          if (nueva <= 0) {
+            alert(MSG_CANTIDAD_INVALIDA);
+            return;
+          }
+          inputCantidad.value = formatDecimal(nueva, 2);
+          actualizarCantidad(producto.uid, nueva);
+        });
+      });
+
+      if (btnEliminar) {
+        btnEliminar.addEventListener('click', () => eliminarProducto(producto.uid));
+      }
+    }
+
+    function refrescarFila(producto) {
+      const fila = document.querySelector(`#tabla-productos tbody tr[data-uid="${producto.uid}"]`);
+      if (!fila) return;
+      const inputCantidad = fila.querySelector('.cantidad-input');
+      const tdPrecio = fila.querySelector('.precio');
+      const tdSubtotal = fila.querySelector('.subtotal');
+      if (inputCantidad) {
+        inputCantidad.value = formatDecimal(producto.cantidad, 2);
+      }
+      if (tdPrecio) {
+        tdPrecio.innerHTML = construirPrecioHTML(producto);
+      }
+      if (tdSubtotal) {
+        tdSubtotal.innerHTML = construirSubtotalHTML(producto);
+      }
+    }
+
+    function normalizarProducto(data) {
+      const tipo = data.tipo === 'servicio' ? 'servicio' : 'producto';
+      const precioBase = round6(toNumber(data.precio, 0));
+      let ivaPercent = toNumber(
+        data.ivaPercent ?? data.iva_percent ?? data.ivaPorcentaje ?? data.iva_porcentaje ?? data.ivaPercentDecimal,
+        NaN
+      );
+      const ivaCodigoOrigen = data.ivaCodigo || data.iva_codigo || data.ivaCode || data.iva;
+      if (!Number.isFinite(ivaPercent)) {
+        if (ivaCodigoOrigen && Object.prototype.hasOwnProperty.call(IVA_CODE_PERCENT_MAP, String(ivaCodigoOrigen))) {
+          ivaPercent = IVA_CODE_PERCENT_MAP[String(ivaCodigoOrigen)];
+        }
+      }
+      if (!Number.isFinite(ivaPercent)) {
+        ivaPercent = 0;
+      }
+      const cantidad = Math.max(0.01, round6(toNumber(data.cantidad, 1)));
+      const subtotalBruto = round2(
+        toNumber(
+          data.subtotalBruto ?? data.subtotal_bruto,
+          round2(precioBase * cantidad)
+        )
+      );
+      const descuento = round2(Math.max(toNumber(data.descuento, 0), 0));
+      const baseImponible = round2(Math.max(subtotalBruto - descuento, 0));
+      const precioUnitarioConImpuestos = round6(
+        toNumber(
+          data.precioUnitarioConImpuestos ??
+            data.precio_unitario_con_impuestos ??
+            data.precioConIva ??
+            data.precio_con_iva,
+          precioBase * (1 + ivaPercent)
+        )
+      );
+      const precioConIvaUnidad = round2(precioUnitarioConImpuestos);
+      const ivaValor = round2(
+        toNumber(data.ivaValor ?? data.valorIva, baseImponible * Math.max(ivaPercent, 0))
+      );
+      const valorIce = round2(toNumber(data.valorIce ?? data.iceValor ?? data.ice ?? 0, 0));
+      const valorIrbp = round2(toNumber(data.valorIrbp ?? data.irbpValor ?? data.irbp ?? 0, 0));
+      const ivaPresuntivo = round2(toNumber(data.ivaPresuntivo ?? data.iva_presuntivo ?? 0, 0));
+      const totalConIva = round2(baseImponible + ivaValor + valorIce + valorIrbp);
+      const uid = typeof data.uid === 'number' ? data.uid : contadorProductos++;
+      const databaseId = data.databaseId || data.database_id || data.producto || data.servicio || '';
+      const descripcion = data.descripcion || data.nombre || '';
+      const unidad = data.unidad || data.unidad_medida || '';
+      const formId = data.formId || data.id || '';
+
+      contadorProductos = Math.max(contadorProductos, uid + 1);
+
+      return {
+        uid,
+        codigo: data.codigo || '',
+        nombre: data.nombre || descripcion || '',
+        descripcion,
+        tipo,
+        databaseId,
+        precio: precioBase,
+        precioConIva: precioConIvaUnidad,
+        precioUnitarioConImpuestos,
+        ivaPercent,
+        ivaCodigo: normalizarCodigoIva(ivaCodigoOrigen, ivaPercent),
+        cantidad,
+        subtotal: baseImponible,
+        subtotalBruto,
+        totalConIva,
+        descuento,
+        ivaValor,
+        valorIce,
+        valorIrbp,
+        ivaPresuntivo,
+        unidad,
+        formId,
+      };
+    }
+
+    function agregarProductoDesdeObjeto(data, opciones = { actualizar: true }) {
+      const item = normalizarProducto(data);
+      productosAgregados.push(item);
+      renderFila(item);
+      actualizarEstadoTabla();
+      actualizarTotal();
+      if (opciones.actualizar !== false) {
+        actualizarCamposOcultos();
+      }
+    }
+
+    async function agregarProducto() {
+      const codigoInput = document.getElementById('codigo_producto');
+      const productoInfo = document.getElementById('producto');
+      if (!codigoInput || !productoInfo) return;
+
+      const codigo = (codigoInput.value || '').trim();
+      const nombreProducto = (productoInfo.value || '').trim();
+      const precio = toNumber(productoInfo.dataset.precio, 0);
+      const ivaPercent = toNumber(productoInfo.dataset.ivaPercent, 0.12);
+      const tipo = productoInfo.dataset.tipo || 'producto';
+      const databaseId = productoInfo.dataset.databaseId || '';
+  const ivaCodigo = productoInfo.dataset.ivaCode || productoInfo.dataset.ivaCodigo || '';
+
+      if (!codigo || !nombreProducto || !databaseId) {
+        alert(MSG_BUSCA_PRODUCTO);
+        return;
+      }
+
+      if (precio <= 0) {
+        alert(MSG_PRECIO_INVALIDO);
+        return;
+      }
+
+      if (productosAgregados.some((p) => p.codigo === codigo && p.tipo === tipo)) {
+        alert(MSG_DUPLICADO);
+        return;
+      }
+
+      const cantidadSolicitada = await window.catalinaSolicitarCantidad({
+        title: '{{ _("Ingrese la cantidad:")|escapejs }}',
+        defaultValue: 1,
+        min: 0.000001,
+        allowDecimals: true,
+        step: 0.000001,
+      });
+      if (cantidadSolicitada === null) {
+        return;
+      }
+      const cantidad = round6(toNumber(cantidadSolicitada, 1));
+      if (!cantidad || cantidad <= 0) {
+        alert(MSG_CANTIDAD_INVALIDA);
+        return;
+      }
+
+      const precioUnitarioConImpuestos = round6(precio * (1 + ivaPercent));
+      const precioConIva = round2(precioUnitarioConImpuestos);
+      const subtotalBruto = round2(precio * cantidad);
+      const descuento = 0;
+      const baseImponible = round2(subtotalBruto - descuento);
+      const ivaValor = round2(baseImponible * Math.max(ivaPercent, 0));
+      const valorIce = 0;
+      const valorIrbp = 0;
+      const totalConIva = round2(baseImponible + ivaValor + valorIce + valorIrbp);
+      const ivaCodigoNormalizado = normalizarCodigoIva(ivaCodigo, ivaPercent);
+
+      const item = {
+        uid: contadorProductos++,
+        codigo,
+        nombre: nombreProducto,
+        descripcion: nombreProducto,
+        tipo,
+        databaseId,
+        precio: round6(precio),
+        precioConIva,
+        precioUnitarioConImpuestos,
+        ivaPercent,
+        ivaCodigo: ivaCodigoNormalizado,
+        cantidad,
+        subtotal: baseImponible,
+        subtotalBruto,
+        totalConIva,
+        descuento,
+        valorIce,
+        valorIrbp,
+        ivaValor,
+        ivaPresuntivo: 0,
+        unidad: ''
+      };
+
+      productosAgregados.push(item);
+      renderFila(item);
+      actualizarEstadoTabla();
+      actualizarTotal();
+      actualizarCamposOcultos();
+      limpiarCamposProducto();
+    }
+
+    function actualizarCantidad(uid, nuevaCantidad) {
+      const item = productosAgregados.find((p) => p.uid === uid);
+      if (!item) return;
+      const cantidad = Math.max(0.01, round6(nuevaCantidad));
+      const subtotalBruto = round2(item.precio * cantidad);
+      const descuento = round2(Math.max(toNumber(item.descuento, 0), 0));
+      const baseImponible = round2(Math.max(subtotalBruto - descuento, 0));
+      const ivaPercent = Math.max(toNumber(item.ivaPercent, 0), 0);
+      const precioUnitarioConImpuestos = round6(
+        item.precioUnitarioConImpuestos ?? item.precio * (1 + ivaPercent)
+      );
+      const precioConIva = round2(precioUnitarioConImpuestos);
+      const ivaValor = round2(baseImponible * ivaPercent);
+      const valorIce = round2(Math.max(toNumber(item.valorIce ?? 0, 0), 0));
+      const valorIrbp = round2(Math.max(toNumber(item.valorIrbp ?? 0, 0), 0));
+
+      item.cantidad = cantidad;
+      item.subtotalBruto = subtotalBruto;
+      item.subtotal = baseImponible;
+      item.precioUnitarioConImpuestos = precioUnitarioConImpuestos;
+      item.precioConIva = precioConIva;
+      item.ivaPercent = ivaPercent;
+      item.ivaValor = ivaValor;
+      item.valorIce = valorIce;
+      item.valorIrbp = valorIrbp;
+      item.totalConIva = round2(baseImponible + ivaValor + valorIce + valorIrbp);
+      refrescarFila(item);
+      actualizarTotal();
+      actualizarCamposOcultos();
+    }
+
+    function eliminarProducto(uid) {
+      const index = productosAgregados.findIndex((p) => p.uid === uid);
+      if (index === -1) return;
+      productosAgregados.splice(index, 1);
+      const fila = document.querySelector(`#tabla-productos tbody tr[data-uid="${uid}"]`);
+      if (fila) {
+        fila.remove();
+      }
+      actualizarTotal();
+      actualizarCamposOcultos();
+      actualizarEstadoTabla();
+    }
+
+    function limpiarCamposProducto() {
+      const codigoInput = document.getElementById('codigo_producto');
+      const productoInfo = document.getElementById('producto');
+      if (codigoInput) codigoInput.value = '';
+      if (productoInfo) {
+        productoInfo.value = '';
+        productoInfo.dataset.precio = '0';
+        productoInfo.dataset.tipo = 'producto';
+        productoInfo.dataset.databaseId = '';
+        productoInfo.dataset.ivaPercent = '0.12';
+        productoInfo.dataset.ivaCode = '0';
+        productoInfo.dataset.codigo = '';
+      }
+    }
+
+    function prepararEnvioLiquidacion() {
+      if (!productosAgregados.length) {
+        alert(MSG_SIN_PRODUCTOS);
+        return false;
+      }
+      if (!prepararFormaPagoSimple()) {
+        return false;
+      }
+      actualizarCamposOcultos();
+      try {
+        if ('sessionStorage' in window) {
+          sessionStorage.setItem('liquidacion_compra_clear_on_load', '1');
+        }
+      } catch (error) {
+        console.warn('No se pudo marcar limpieza diferida', error);
+      }
+      try {
+        if ('localStorage' in window) {
+          localStorage.removeItem(PRODUCTOS_STORAGE_KEY);
+        }
+      } catch (error) {
+        console.warn('No se pudo limpiar productos persistidos', error);
+      }
+      return true;
+    }
+
+    function prepararFormaPagoSimple() {
+      const formaPagoSelect = document.getElementById('id_forma_pago_simple');  // ← Django genera: id_forma_pago_simple
+      if (!formaPagoSelect) {
+        alert('Error: No se encontró el selector de forma de pago');
+        return false;
+      }
+
+      const formaPago = formaPagoSelect.value;
+      if (!formaPago) {
+        alert('Por favor seleccione una forma de pago');
+        return false;
+      }
+
+      const resumen = calcularResumenTotales();
+      const totalGeneral = resumen.total;
+
+      // Ocultar el formset y crear un solo registro con el total
+      const container = document.getElementById('formas-pago-container');
+      if (container) {
+        container.innerHTML = '';
+        
+        // Crear inputs hidden para el formset
+        const totalFormsInput = document.getElementById('id_pagos-TOTAL_FORMS');
+        if (totalFormsInput) {
+          totalFormsInput.value = '1';
+        }
+
+        // Crear los campos para una sola forma de pago
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = `
+          <input type="hidden" name="pagos-0-forma_pago" value="${formaPago}">
+          <input type="hidden" name="pagos-0-total" value="${formatDecimal(totalGeneral, 2)}">
+          <input type="hidden" name="pagos-0-plazo" value="">
+          <input type="hidden" name="pagos-0-unidad_tiempo" value="">
+          <input type="hidden" name="pagos-0-DELETE" value="">
+        `;
+        container.appendChild(wrapper);
+      }
+
+      return true;
+    }
+
+    function setProductoSeleccionado(producto) {
+      const productoInfo = document.getElementById('producto');
+      if (!productoInfo) return;
+      const tipo = producto.tipo === 'servicio' ? 'servicio' : 'producto';
+      productoInfo.value = producto.nombre || '';
+      productoInfo.dataset.precio = producto.precio;
+      productoInfo.dataset.databaseId = producto.id;
+      productoInfo.dataset.tipo = tipo;
+      productoInfo.dataset.ivaPercent = producto.iva_percent != null ? producto.iva_percent : '0.12';
+  productoInfo.dataset.ivaCode = producto.iva_codigo != null ? producto.iva_codigo : (producto.ivaCode || producto.iva || '');
+      productoInfo.dataset.codigo = producto.codigo || '';
+      productoInfo.dataset.precioCiva = producto.precio_con_iva;
+      const codigoInput = document.getElementById('codigo_producto');
+      if (codigoInput) {
+        codigoInput.value = producto.codigo || '';
+      }
+    }
+
+    function buscarProducto() {
+      const codigoInput = document.getElementById('codigo_producto');
+      if (!codigoInput) return;
+      const codigo = codigoInput.value.trim();
+      if (!codigo) {
+        abrirModalProductos();
+        return;
+      }
+
+      fetch(`/inventario/buscar_producto/?q=${encodeURIComponent(codigo)}`)
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error('fetch error');
+          }
+          return response.json();
+        })
+        .then((data) => {
+          if (Array.isArray(data) && data.length > 0) {
+            setProductoSeleccionado(data[0]);
+          } else {
+            alert(MSG_NO_ENCONTRADO);
+            limpiarCamposProducto();
+          }
+        })
+        .catch(() => {
+          alert(MSG_ERROR_BUSCAR);
+          limpiarCamposProducto();
+        });
+    }
+
+    function abrirModalProductos() {
+      const modal = document.getElementById('modal-lista-productos');
+      if (!modal) return;
+      modal.style.display = 'block';
+      cargarProductosModal();
+    }
+
+    function cerrarModalProductos() {
+      const modal = document.getElementById('modal-lista-productos');
+      if (!modal) return;
+      modal.style.display = 'none';
+    }
+
+    function setLoaderModal(on) {
+      const loader = document.getElementById('modal-loader');
+      if (loader) {
+        loader.style.display = on ? 'flex' : 'none';
+      }
+    }
+
+    function cargarProductosModal(q) {
+      setLoaderModal(true);
+      const url = q && q.trim() ? `/inventario/buscar_producto/?q=${encodeURIComponent(q.trim())}` : '/inventario/buscar_producto/?all=1';
+      fetch(url)
+        .then((response) => response.json())
+        .then((lista) => {
+          renderProductosModal(Array.isArray(lista) ? lista : []);
+        })
+        .catch(() => {
+          renderProductosModal([]);
+        })
+        .finally(() => setLoaderModal(false));
+    }
+
+    function renderProductosModal(lista) {
+      const tbody = document.getElementById('modal-lista-tbody');
+      const vacio = document.getElementById('modal-lista-vacio');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (!lista || lista.length === 0) {
+        if (vacio) vacio.style.display = 'block';
+        return;
+      }
+      if (vacio) vacio.style.display = 'none';
+
+      lista.forEach((item) => {
+        const tr = document.createElement('tr');
+        const precio = Number(item.precio || 0);
+        const iva = Number(item.iva_percent || 0);
+        const precioConIva = Number(item.precio_con_iva || (precio * (1 + iva)));
+        const tipo = item.tipo === 'servicio' ? '🔧' : '📦';
+
+        tr.innerHTML = `
+          <td style="text-align:center; padding: 6px;">
+            <button type="button" class="inline-flex items-center px-2 py-1 border border-transparent lc-text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700">
+              <i class="fa fa-check"></i>
+            </button>
+          </td>
+          <td style="padding: 6px; font-size: 12px;">${item.codigo || ''}</td>
+          <td style="padding: 6px; font-size: 12px;">${tipo} ${(item.nombre || '').replace(/</g,'&lt;')}</td>
+          <td style="text-align:right; padding: 6px; font-size: 12px;">$${precio.toFixed(2)}</td>
+          <td style="text-align:right; padding: 6px; font-size: 12px;">$${precioConIva.toFixed(2)}</td>
+        `;
+        tr.querySelector('button').addEventListener('click', () => seleccionarProductoDesdeModal(item));
+        tbody.appendChild(tr);
+      });
+    }
+
+    function seleccionarProductoDesdeModal(item) {
+      try {
+        setProductoSeleccionado(item);
+        cerrarModalProductos();
+        agregarProducto();
+      } catch (e) {
+        console.error('Error al seleccionar producto desde modal', e);
+      }
+    }
+
+    function inicializarEventos() {
+      const codigoInput = document.getElementById('codigo_producto');
+      if (codigoInput) {
+        codigoInput.addEventListener('keypress', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            buscarProducto();
+          }
+        });
+      }
+
+      const modal = document.getElementById('modal-lista-productos');
+      if (modal) {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            cerrarModalProductos();
+          }
+        });
+      }
+
+      const btnCerrar = document.getElementById('modal-btn-cerrar');
+      if (btnCerrar) {
+        btnCerrar.addEventListener('click', cerrarModalProductos);
+      }
+
+      const btnBuscarModal = document.getElementById('modal-buscar-btn');
+      const inputBuscarModal = document.getElementById('modal-buscar-input');
+      if (btnBuscarModal && inputBuscarModal) {
+        btnBuscarModal.addEventListener('click', () => cargarProductosModal(inputBuscarModal.value));
+        inputBuscarModal.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            cargarProductosModal(inputBuscarModal.value);
+          }
+        });
+      }
+
+      const totalForms = document.getElementById('id_detalles-TOTAL_FORMS');
+      if (totalForms) {
+        totalForms.value = 0;
+      }
+    }
+
+    function inicializarBarraAccionFlotante() {
+      const actionBar = document.querySelector('.form-action-bar');
+      const footer = document.querySelector('footer.footer');
+      if (!actionBar) {
+        return;
+      }
+
+      const ENABLE_FOOTER_OFFSET = false;
+
+      const DEFAULT_OFFSET = 16;
+      const root = document.documentElement;
+      let lastSafeArea = null;
+      let lastOffset = null;
+      let rafId = null;
+
+      const setCssVarIfChanged = (name, pxValue, minDelta = 6) => {
+        if (typeof pxValue !== 'number' || Number.isNaN(pxValue)) {
+          return;
+        }
+        const next = Math.round(pxValue);
+        const current = name === '--form-action-safe-area' ? lastSafeArea : lastOffset;
+        if (current !== null && Math.abs(next - current) < minDelta) {
+          return;
+        }
+        const cssValue = `${next}px`;
+        if (name === '--form-action-safe-area') {
+          lastSafeArea = next;
+        } else {
+          lastOffset = next;
+        }
+        root.style.setProperty(name, cssValue);
+        if (name === '--form-action-bottom') {
+          actionBar.style.setProperty(name, cssValue);
+        }
+      };
+
+      const computeAndApplySafeArea = () => {
+        const actionBarHeight = actionBar.getBoundingClientRect().height || 0;
+        const buffer = window.innerWidth < 640 ? 24 : 16;
+        const safeValue = Math.max(Math.ceil(actionBarHeight + buffer), 72);
+        setCssVarIfChanged('--form-action-safe-area', safeValue, 4);
+      };
+
+      const scheduleSafeAreaUpdate = () => {
+        if (rafId) {
+          return;
+        }
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          computeAndApplySafeArea();
+        });
+      };
+
+      const setOffset = (px) => {
+        const value = Math.max(px, DEFAULT_OFFSET);
+        setCssVarIfChanged('--form-action-bottom', value, 4);
+        scheduleSafeAreaUpdate();
+      };
+
+      setOffset(DEFAULT_OFFSET);
+      scheduleSafeAreaUpdate();
+
+      if ('ResizeObserver' in window) {
+        const resizeObserver = new ResizeObserver(() => scheduleSafeAreaUpdate());
+        resizeObserver.observe(actionBar);
+      } else {
+        window.addEventListener('resize', scheduleSafeAreaUpdate, { passive: true });
+      }
+
+      if (!ENABLE_FOOTER_OFFSET || !('IntersectionObserver' in window) || !footer) {
+        return;
+      }
+
+      let footerVisible = false;
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          const isVisible = entry.isIntersecting && entry.intersectionRatio > 0;
+          if (isVisible === footerVisible) {
+            return;
+          }
+          footerVisible = isVisible;
+          if (footerVisible) {
+            const footerHeight = footer.getBoundingClientRect().height || 72;
+            setOffset(Math.ceil(footerHeight + DEFAULT_OFFSET));
+            return;
+          }
+          setOffset(DEFAULT_OFFSET);
+        });
+      }, {
+        root: null,
+        threshold: [0, 0.1],
+        rootMargin: '0px 0px -8px 0px',
+      });
+
+      observer.observe(footer);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      inicializarEventos();
+      inicializarBusquedaProveedor();
+      const hasSuccess = Boolean(document.querySelector('[data-message-tags~="success"]'));
+      const hasErrors = Boolean(document.querySelector('.form-error, [data-message-tags~="error"]'));
+      let navType = 'navigate';
+      try {
+        const navEntry = performance.getEntriesByType('navigation')[0];
+        if (navEntry && navEntry.type) {
+          navType = navEntry.type;
+        } else if (performance.navigation && performance.navigation.type === 1) {
+          navType = 'reload';
+        }
+      } catch (error) {
+        console.warn('No se pudo determinar el tipo de navegación', error);
+      }
+      const isReload = navType === 'reload';
+
+      let clearOnLoad = false;
+      try {
+        if ('sessionStorage' in window) {
+          clearOnLoad = sessionStorage.getItem('liquidacion_compra_clear_on_load') === '1';
+          sessionStorage.removeItem('liquidacion_compra_clear_on_load');
+        }
+      } catch (error) {
+        console.warn('No se pudo leer limpieza diferida', error);
+      }
+
+      if (hasSuccess || (clearOnLoad && !hasErrors) || (!isReload && !hasErrors)) {
+        try {
+          if ('localStorage' in window) {
+            localStorage.removeItem(PRODUCTOS_STORAGE_KEY);
+          }
+        } catch (error) {
+          console.warn('No se pudo limpiar productos persistidos', error);
+        }
+      }
+      if (productosIniciales.length) {
+        productosIniciales.forEach((item) => agregarProductoDesdeObjeto(item, { actualizar: false }));
+        actualizarCamposOcultos();
+        actualizarEstadoTabla();
+      } else {
+        if (isReload && !hasErrors) {
+          const productosPersistidos = cargarProductosPersistidos();
+          if (productosPersistidos.length) {
+            productosPersistidos.forEach((item) => agregarProductoDesdeObjeto(item, { actualizar: false }));
+          }
+        }
+        actualizarCamposOcultos();
+        actualizarEstadoTabla();
+      }
+      actualizarTotal();
+      inicializarBarraAccionFlotante();
+    });
+
+    window.buscarProducto = buscarProducto;
+    window.agregarProducto = agregarProducto;
+    window.eliminarProducto = eliminarProducto;
+    window.prepararEnvioLiquidacion = prepararEnvioLiquidacion;
+    window.abrirModalProductos = abrirModalProductos;
+    window.cerrarModalProductos = cerrarModalProductos;
+    </script>
+    {% endblock %}

@@ -1,0 +1,188 @@
+{% extends "inventario/comun/base.html" %}
+
+{% block content %}
+<style>
+/* Estilos compactos reutilizados */
+.compact-table { font-size: 12px; }
+.compact-table th { padding: 8px 8px !important; font-size: 11px !important; font-weight: 600 !important; }
+.compact-table td { padding: 8px 8px !important; font-size: 12px !important; }
+
+.dropdown-compact { width: 144px !important; font-size: 11px !important; }
+.dropdown-compact button { padding: 4px 8px !important; font-size: 11px !important; }
+.dropdown-compact .dropdown-item { padding: 6px 12px !important; font-size: 11px !important; }
+.dropdown-compact i { font-size: 8px !important; }
+.dropdown-compact .action-icon { font-size: 18px !important; width: 20px; min-width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.dropdown-panel { overflow: visible !important; max-height: none !important; }
+/* Quitar espacio con el footer en esta página */
+footer { margin-top: 0 !important; padding-top: 0 !important; }
+/* Remover margen inferior del último bloque de contenido */
+.max-w-5xl > :last-child, .max-w-6xl > :last-child { margin-bottom: 0 !important; }
+/* Asegurar que links de acciones no tengan subrayado */
+.no-underline, .no-underline:hover { text-decoration: none !important; }
+</style>
+<div class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4" style="padding-top: 0px; padding-bottom: 0px;">
+    <div class="max-w-5xl mx-auto">
+        <!-- Mensajes (si los hay) -->
+        {% if messages %}
+            <div class="mb-6">
+                {% for message in messages %}
+                    <div class="bg-white rounded-lg shadow-md p-4 border-l-4 {% if message.tags == 'success' %}border-green-500 bg-green-50{% elif message.tags == 'error' %}border-red-500 bg-red-50{% elif message.tags == 'warning' %}border-yellow-500 bg-yellow-50{% else %}border-blue-500 bg-blue-50{% endif %}">
+                        <div class="flex items-center">
+                            <div class="flex-shrink-0">
+                                {% if message.tags == 'success' %}
+                                    <i class="fas fa-check-circle text-green-500 text-xl"></i>
+                                {% elif message.tags == 'error' %}
+                                    <i class="fas fa-exclamation-circle text-red-500 text-xl"></i>
+                                {% elif message.tags == 'warning' %}
+                                    <i class="fas fa-exclamation-triangle text-yellow-500 text-xl"></i>
+                                {% else %}
+                                    <i class="fas fa-info-circle text-blue-500 text-xl"></i>
+                                {% endif %}
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-sm font-medium {% if message.tags == 'success' %}text-green-800{% elif message.tags == 'error' %}text-red-800{% elif message.tags == 'warning' %}text-yellow-800{% else %}text-blue-800{% endif %}">
+                                    {{ message }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- Main Content -->
+        <div class="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden mt-2">
+            <div class="px-4 py-3 border-b border-gray-200">
+                <div class="flex items-center justify-between gap-3 flex-wrap">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-user-tie text-gray-700 text-xl"></i>
+                        </div>
+                        <div class="ml-3">
+                            <h2 class="text-lg font-semibold text-gray-900">Listado de Facturadores</h2>
+                            <p class="text-gray-500 text-xs">Visualiza todos los facturadores registrados</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm text-gray-600">Total: {{ facturadores|length }} facturadores</span>
+                        <a href="{% url 'inventario:crear_facturador' %}" 
+                           class="inline-flex items-center px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded shadow-sm transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-green-500"
+                           style="text-decoration: none !important;">
+                            <i class="fa fa-plus mr-1.5" style="color: white; font-size: 10px;"></i>
+                            <span style="color: white;">Agregar Nuevo Facturador</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="p-0">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200 compact-table">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nombres</th>
+                                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Teléfono</th>
+                                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Correo</th>
+                                        <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Descuento Permitido</th>
+                                        <th class="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Activo</th>
+                                        <th class="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200">
+                                    {% for facturador in facturadores %}
+                                    <tr class="hover:bg-gray-50 transition-colors duration-150">
+                                        <td class="px-4 py-3 text-sm text-gray-900 font-mono">{{ facturador.id }}</td>
+                                        <td class="px-4 py-3 text-sm text-gray-900">{{ facturador.nombres }}</td>
+                                        <td class="px-4 py-3 text-sm text-gray-900">{{ facturador.telefono }}</td>
+                                        <td class="px-4 py-3 text-sm text-gray-900">{{ facturador.correo }}</td>
+                                        <td class="px-4 py-3 text-right text-sm text-gray-900 font-semibold">{{ facturador.descuento_permitido }}%</td>
+                                        <td class="px-4 py-3 text-center text-sm">
+                                            {% if facturador.activo %}
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Sí</span>
+                                            {% else %}
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">No</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="px-4 py-3 text-center text-sm font-medium">
+                                            <div class="relative inline-block text-left dropdown-compact" id="dropdown-{{ forloop.counter }}">
+                                                <button type="button" class="inline-flex justify-center items-center w-24 rounded-md border border-gray-300 shadow-sm px-3 py-2 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-indigo-500" onclick="toggleDropdown('{{ forloop.counter }}')">
+                                                    Acciones
+                                                    <i class="fa fa-chevron-down ml-2" style="font-size: 10px;"></i>
+                                                </button>
+                                                <div class="origin-top-right absolute right-0 mt-1 w-44 rounded-md shadow-2xl bg-white ring-1 ring-black ring-opacity-10 hidden z-[999999] dropdown-panel" id="dropdown-menu-{{ forloop.counter }}" style="position: fixed !important;">
+                                                    <div class="py-2">
+                                                        <a href="{% url 'inventario:editar_facturador' facturador.id %}" class="dropdown-item flex items-center px-4 py-2 text-xs text-gray-700 hover:bg-gray-100 hover:text-gray-900 no-underline" style="text-decoration: none !important;">
+                                                            <i class="fa fa-pencil mr-3 text-blue-500 action-icon"></i>
+                                                            <span style="text-decoration: none !important; font-size: 12px; font-weight: 500;">Editar</span>
+                                                        </a>
+                                                        <div class="border-t border-gray-100 my-2"></div>
+                                                        <a href="{% url 'inventario:eliminar_facturador' facturador.id %}" class="dropdown-item flex items-center px-4 py-2 text-xs text-red-700 hover:bg-red-50 hover:text-red-900 no-underline" style="text-decoration: none !important;" onclick="return confirm('¿Estás seguro de eliminar este facturador?');">
+                                                            <i class="fa fa-trash mr-3 text-red-500 action-icon"></i>
+                                                            <span style="text-decoration: none !important; font-size: 12px; font-weight: 500;">Eliminar</span>
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="7" class="px-4 py-3 text-center text-gray-400 italic">
+                                            No hay facturadores registrados.
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    // Dropdown de acciones con overlay fijo (mismo comportamiento que bancos/almacenes)
+    function toggleDropdown(counter) {
+        event.stopPropagation();
+
+        const dropdown = document.getElementById('dropdown-menu-' + counter);
+        const button = event.target.closest('button');
+        const allDropdowns = document.querySelectorAll('[id^="dropdown-menu-"]');
+
+        const isCurrentlyOpen = !dropdown.classList.contains('hidden');
+
+        allDropdowns.forEach(d => d.classList.add('hidden'));
+
+        if (!isCurrentlyOpen && dropdown && button) {
+            dropdown.classList.remove('hidden');
+
+            const rect = button.getBoundingClientRect();
+
+            dropdown.style.position = 'fixed';
+            dropdown.style.top = (rect.bottom + 2) + 'px';
+            dropdown.style.right = (window.innerWidth - rect.right) + 'px';
+            dropdown.style.left = 'auto';
+            dropdown.style.zIndex = '999999';
+
+            const dropdownHeight = dropdown.offsetHeight || 120;
+            const spaceBelow = window.innerHeight - rect.bottom - 2;
+            if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
+                dropdown.style.top = (rect.top - dropdownHeight - 2) + 'px';
+            }
+        }
+    }
+
+    document.addEventListener('click', function(event) {
+        if (!event.target.closest('.dropdown-compact')) {
+            document.querySelectorAll('[id^="dropdown-menu-"]').forEach(d => d.classList.add('hidden'));
+        }
+    });
+
+    window.addEventListener('resize', function() {
+        document.querySelectorAll('[id^="dropdown-menu-"]').forEach(d => d.classList.add('hidden'));
+    });
+</script>
+{% endblock %}

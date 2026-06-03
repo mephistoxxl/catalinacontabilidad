@@ -1,0 +1,77 @@
+{% load static %}
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>Catalina - Facturación</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="apple-touch-icon" href="apple-touch-icon.png">
+        <!-- Place favicon.ico in the root directory -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+        <link rel="stylesheet" id="theme-style" href="{% static 'inventario/css/app.css' %}">
+
+        <link rel="stylesheet" href="{% static 'inventario/css/Ionicons/css/ionicons.css' %}">
+
+        <script src="https://cdn.tailwindcss.com"></script>
+
+        <link rel="stylesheet" href="{% static 'inventario/css/alertify-css/alertify.css' %}">
+        <style>
+            .error-personal
+            {
+                color: #fff;
+                background: rgba(250, 0, 0, 0,95);
+                text-shadow: -1px -1px 0 rgba(0, 0, 0, 0,5);
+            }
+
+            /* Full-width content: remove max-width clamps inside the app */
+            #app main .max-w-4xl,
+            #app main .max-w-5xl,
+            #app main .max-w-6xl,
+            #app main .max-w-7xl {
+                max-width: 100% !important;
+            }
+            #app main .container {
+                max-width: 100% !important;
+            }
+
+            /* Sidebar spacing: sidebar is w-64 (16rem). Keep a minimal gutter so content never touches/overlaps. */
+            #app.app {
+                padding-left: calc(16rem + 0.75rem) !important;
+            }
+            @media (max-width: 991.98px) {
+                #app.app {
+                    padding-left: 0 !important;
+                }
+            }
+
+            /* Footer: avoid absolute positioning/overlaps; let flex layout place it naturally */
+            #app .footer {
+                position: static !important;
+                left: auto !important;
+                right: auto !important;
+                bottom: auto !important;
+                width: 100% !important;
+                margin-top: auto !important;
+            }
+            
+            /* Corrección global para todos los menús desplegables de acciones */
+            .dropdown-panel a, 
+            .dropdown-panel button {
+                text-decoration: none !important;
+            }
+            .dropdown-panel a:hover, 
+            .dropdown-panel button:hover {
+                text-decoration: none !important;
+            }
+            .dropdown-panel a span,
+            .dropdown-panel button span {
+                text-decoration: none !important;
+                color: #374151 !important; /* Gris oscuro suave, más amigable que el negro puro */
+                font-size: 12.5px !important; /* Un poco más pequeño */
+                font-weight: 500 !important;
+                font-family: 'Inter', system-ui, -apple-system, sans-serif !important; /* Tipografía limpia y amigable */
+                letter-spacing: 0.01em;
+            }
+        </style>
+        
+    </head>

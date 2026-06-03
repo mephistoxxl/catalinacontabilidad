@@ -1,0 +1,495 @@
+{% extends "inventario/comun/base.html" %}
+{% block content %}
+
+<style>
+  /* ── Compact helpers ── */
+  .action-icon { font-size: 13px !important; width: 15px !important; display: inline-block !important; text-align: center !important; }
+  /* Botón Nueva Guía — fuerza blanco sobre cualquier CSS global de links */
+  .btn-nueva-guia,
+  .btn-nueva-guia:link,
+  .btn-nueva-guia:visited,
+  .btn-nueva-guia:hover,
+  .btn-nueva-guia:active,
+  .btn-nueva-guia * { color: #ffffff !important; text-decoration: none !important; }
+  /* Dropdown panel de guías (fixed overlay) */
+  .guia-dropdown-wrapper .dropdown-panel {
+    position: fixed;
+    width: 11.5rem;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 0.5rem;
+    box-shadow: 0 20px 25px -5px rgba(0,0,0,0.10), 0 10px 10px -5px rgba(0,0,0,0.04);
+    z-index: 9999;
+  }
+  /* Tabla compacta */
+  .tabla-guias th { padding: 8px 12px !important; font-size: 11px !important; font-weight: 600 !important; background-color: #f9fafb !important; border-bottom: 1px solid #e5e7eb !important; }
+  .tabla-guias td { padding: 6px 12px !important; font-size: 12px !important; border-bottom: 1px solid #f3f4f6 !important; }
+  @media (max-width:768px) { .tabla-guias th, .tabla-guias td { padding: 4px 8px !important; font-size: 11px !important; } }
+</style>
+
+<div class="bg-gray-50 p-3" style="padding-top:8px;padding-bottom:12px;">
+  <div class="max-w-7xl mx-auto">
+
+    <!-- Messages -->
+    {% if messages %}
+    <div class="mb-3">
+      {% for message in messages %}
+      <div class="bg-white rounded-lg shadow-md p-3 border-l-4 {% if message.tags == 'success' %}border-green-500 bg-green-50{% elif message.tags == 'error' %}border-red-500 bg-red-50{% elif message.tags == 'warning' %}border-yellow-500 bg-yellow-50{% else %}border-blue-500 bg-blue-50{% endif %}">
+        <div class="flex items-center">
+          <div class="flex-shrink-0">
+            {% if message.tags == 'success' %}<i class="fa fa-check-circle text-green-500 text-sm"></i>
+            {% elif message.tags == 'error' %}<i class="fa fa-exclamation-circle text-red-500 text-sm"></i>
+            {% elif message.tags == 'warning' %}<i class="fa fa-exclamation-triangle text-yellow-500 text-sm"></i>
+            {% else %}<i class="fa fa-info-circle text-blue-500 text-sm"></i>{% endif %}
+          </div>
+          <div class="ml-3">
+            <p class="text-xs font-medium {% if message.tags == 'success' %}text-green-800{% elif message.tags == 'error' %}text-red-800{% elif message.tags == 'warning' %}text-yellow-800{% else %}text-blue-800{% endif %}">{{ message }}</p>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Main Panel -->
+    <div class="bg-white rounded-lg shadow-lg border border-gray-200 relative" style="overflow:visible;">
+      <div class="p-3">
+        <div class="relative" style="overflow:visible;">
+
+          <!-- Header row -->
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 space-y-2 sm:space-y-0 gap-3">
+            <!-- Título -->
+            <div class="flex items-center gap-2">
+              <i class="fa fa-truck text-green-600"></i>
+              <h3 class="text-sm font-semibold text-gray-800">Guías de Remisión</h3>
+            </div>
+
+            <!-- Controles -->
+            <div class="flex items-center gap-2 flex-wrap flex-1 sm:flex-initial justify-end">
+
+              <!-- Filtro de estado -->
+              <select id="filtro-estado" class="px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500" onchange="aplicarFiltros()">
+                <option value="">Todos los estados</option>
+                <option value="autorizada">✅ Autorizadas</option>
+                <option value="borrador">📝 Borrador</option>
+                <option value="anulada">🚫 Anuladas</option>
+              </select>
+
+              <!-- Filtro de fecha -->
+              <div class="flex items-center gap-1">
+                <label class="text-xs text-gray-600">Desde:</label>
+                <input type="date" id="fecha-desde" class="px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500" onchange="aplicarFiltros()">
+              </div>
+              <div class="flex items-center gap-1">
+                <label class="text-xs text-gray-600">Hasta:</label>
+                <input type="date" id="fecha-hasta" class="px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500" onchange="aplicarFiltros()">
+              </div>
+              <button onclick="limpiarFiltros()" class="px-2 py-1.5 text-xs bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg transition-colors" title="Limpiar filtros">
+                <i class="fa fa-times"></i>
+              </button>
+
+              <!-- Buscador -->
+              <div class="relative">
+                <input type="text" id="buscar-guia" placeholder="Buscar número, destinatario, transportista…"
+                       class="w-full sm:w-64 px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 pl-8"
+                       onkeyup="aplicarFiltros()">
+                <i class="fa fa-search absolute left-2.5 top-2 text-gray-400 text-xs"></i>
+              </div>
+              <span class="text-xs text-gray-600 whitespace-nowrap">Total: <span id="total-visible">{{ guias|length }}</span></span>
+
+              <!-- Botón Nueva Guía -->
+              <a href="{% url 'inventario:emitir_guia_remision' %}"
+                 class="btn-nueva-guia inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap" style="text-decoration: none !important; color: white !important;">
+                <i class="fa fa-plus" style="color: white !important;"></i>
+                <span style="color: white !important;">Nueva Guía</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Tabla -->
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 tabla-guias">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">N° Guía</th>
+                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Destinatario</th>
+                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Transportista</th>
+                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Opciones</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-guias" class="bg-white divide-y divide-gray-200">
+                {% for guia in guias %}
+                <tr class="guia-row hover:bg-gray-50 transition-colors duration-150"
+                    style="display:none"
+                    data-estado="{{ guia.estado }}"
+                    data-fecha="{{ guia.fecha_inicio_traslado|date:'Y-m-d' }}">
+                  <td class="px-3 py-2 whitespace-nowrap text-xs">
+                    <div class="font-mono font-medium text-gray-900">{{ guia.numero_completo }}</div>
+                    {% if guia.clave_acceso %}
+                    <div class="text-gray-400 text-[10px] truncate max-w-[180px]">{{ guia.clave_acceso }}</div>
+                    {% endif %}
+                  </td>
+                  <td class="px-3 py-2 whitespace-nowrap text-xs text-gray-900">
+                    {{ guia.fecha_inicio_traslado|date:"d/m/Y" }}
+                    {% if guia.fecha_fin_traslado and guia.fecha_fin_traslado != guia.fecha_inicio_traslado %}
+                    <div class="text-gray-400 text-[10px]">↳ {{ guia.fecha_fin_traslado|date:"d/m/Y" }}</div>
+                    {% endif %}
+                  </td>
+                  <td class="px-3 py-2 text-xs">
+                    {% with dest=guia.destinatarios.first %}
+                    {% if dest %}
+                    <div class="font-medium text-gray-900">{{ dest.razon_social_destinatario|truncatechars:28 }}</div>
+                    <div class="text-gray-500 text-[10px]">{{ dest.identificacion_destinatario }}</div>
+                    {% else %}
+                    <div class="text-gray-400 text-[10px] italic">Sin destinatario</div>
+                    {% endif %}
+                    {% endwith %}
+                  </td>
+                  <td class="px-3 py-2 text-xs">
+                    <div class="text-gray-900">{{ guia.transportista_nombre|truncatechars:25 }}</div>
+                    <div class="text-gray-500 text-[10px]">
+                      <i class="fa fa-car mr-0.5"></i>{{ guia.placa }}
+                    </div>
+                  </td>
+                  <td class="px-3 py-2 whitespace-nowrap text-xs">
+                    {% if guia.estado == 'autorizada' %}
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        <i class="fa fa-check-circle mr-1 text-xs"></i>✅ Autorizada
+                      </span>
+                      {% if guia.numero_autorizacion %}
+                      <div class="text-gray-400 text-[10px] mt-0.5">{{ guia.numero_autorizacion|truncatechars:15 }}…</div>
+                      {% endif %}
+                    {% elif guia.estado == 'borrador' %}
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                        <i class="fa fa-pencil mr-1 text-xs"></i>📝 Borrador
+                      </span>
+                    {% elif guia.estado == 'anulada' %}
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                        <i class="fa fa-ban mr-1 text-xs"></i>🚫 Anulada
+                      </span>
+                    {% else %}
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                        <i class="fa fa-clock mr-1 text-xs"></i>{{ guia.estado|capfirst }}
+                      </span>
+                    {% endif %}
+                  </td>
+                  <td class="px-3 py-2 whitespace-nowrap text-xs font-medium">
+                    <div class="relative inline-block text-left guia-dropdown-wrapper">
+                      <button type="button"
+                              class="inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-2 py-1 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-green-500"
+                              onclick="guiasToggleDropdown(this,'{{ forloop.counter }}')">
+                        Acciones <i class="fa fa-chevron-down ml-1 text-xs"></i>
+                      </button>
+                      <div class="dropdown-panel hidden" id="guias-dropdown-panel-{{ forloop.counter }}">
+                        <div class="py-1">
+
+                          <!-- Ver detalle -->
+                          <a href="{% url 'inventario:ver_guia_remision' guia.id %}"
+                             class="flex items-center px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-100 hover:text-gray-900 no-underline" style="text-decoration:none;">
+                            <i class="fa fa-eye mr-2 text-blue-500 action-icon"></i><span>Ver Detalle</span>
+                          </a>
+
+                          <!-- Editar (solo borrador) -->
+                          {% if guia.estado == 'borrador' %}
+                          <a href="{% url 'inventario:editar_guia_remision' guia.id %}"
+                             class="flex items-center px-3 py-1.5 text-xs text-yellow-700 hover:bg-yellow-50 hover:text-yellow-900 no-underline" style="text-decoration:none;">
+                            <i class="fa fa-edit mr-2 text-yellow-500 action-icon"></i><span>Editar</span>
+                          </a>
+                          {% endif %}
+
+                          <!-- Enviar al SRI (solo borrador) -->
+                          {% if guia.estado == 'borrador' %}
+                          <form method="POST" action="{% url 'inventario:autorizar_guia_remision' guia.id %}" style="display:inline;">
+                            {% csrf_token %}
+                            <button type="submit" class="flex items-center w-full text-left px-3 py-1.5 text-xs text-green-700 hover:bg-green-50 hover:text-green-900 border-none bg-transparent">
+                              <i class="fa fa-paper-plane mr-2 text-green-500 action-icon"></i><span>Firmar y Enviar SRI</span>
+                            </button>
+                          </form>
+                          {% endif %}
+
+                          <!-- PDF (solo autorizada) -->
+                          {% if guia.estado == 'autorizada' %}
+                          <a href="{% url 'inventario:descargar_guia_pdf' guia.id %}"
+                             class="flex items-center px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700 no-underline" style="text-decoration:none;" target="_blank">
+                            <i class="fa fa-file-pdf-o mr-2 text-red-500 action-icon"></i><span>PDF</span>
+                          </a>
+                          {% endif %}
+
+                          <!-- XML (solo autorizada) -->
+                          {% if guia.estado == 'autorizada' %}
+                          <a href="{% url 'inventario:descargar_guia_xml' guia.id %}"
+                             class="flex items-center px-3 py-1.5 text-xs text-purple-700 hover:bg-purple-50 hover:text-purple-900 no-underline" style="text-decoration:none;" target="_blank">
+                            <i class="fa fa-file-code-o mr-2 text-purple-500 action-icon"></i><span>XML</span>
+                          </a>
+                          {% endif %}
+
+                          <!-- Anular -->
+                          {% if guia.estado != 'anulada' %}
+                          <div class="border-t border-gray-100"></div>
+                          <button onclick="anularGuia({{ guia.id }}, '{{ guia.numero_completo }}')"
+                                  class="flex items-center w-full text-left px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-100 hover:text-gray-900 border-none bg-transparent">
+                            <i class="fa fa-ban mr-2 text-gray-500 action-icon"></i><span>Anular</span>
+                          </button>
+                          {% endif %}
+
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="6" class="px-4 py-12 text-center text-gray-500">
+                    <div class="flex flex-col items-center">
+                      <i class="fa fa-truck text-5xl text-gray-300 mb-4"></i>
+                      <p class="text-base font-medium">No hay guías de remisión</p>
+                      <p class="text-xs text-gray-400 mb-4">Comienza creando tu primera guía</p>
+                      <a href="{% url 'inventario:emitir_guia_remision' %}"
+                         class="bg-green-600 text-white px-4 py-2 rounded-lg text-xs hover:bg-green-700 transition-colors" style="text-decoration: none !important; color: white !important;">
+                        <i class="fa fa-plus mr-1" style="color: white !important;"></i><span style="color: white !important;">Nueva Guía</span>
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Paginación -->
+          <div class="flex flex-col sm:flex-row justify-between items-center mt-3 pt-3 border-t border-gray-200 space-y-2 sm:space-y-0" id="paginacion-container">
+            <div class="flex items-center space-x-2">
+              <span class="text-xs text-gray-600">Mostrando</span>
+              <span class="text-xs font-medium text-gray-900" id="rango-actual">–</span>
+              <span class="text-xs text-gray-600">de</span>
+              <span class="text-xs font-medium text-gray-900" id="total-guias">0</span>
+              <span class="text-xs text-gray-600">guías</span>
+            </div>
+            <div class="flex items-center space-x-1">
+              <button id="btn-anterior" type="button" onclick="cambiarPagina(-1)"
+                      class="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 text-xs font-medium rounded-md hover:bg-gray-200 border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="fa fa-chevron-left mr-1 text-xs"></i>Anterior
+              </button>
+              <div id="numeros-pagina" class="flex items-center space-x-1"></div>
+              <button id="btn-siguiente" type="button" onclick="cambiarPagina(1)"
+                      class="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-700 text-xs font-medium rounded-md hover:bg-gray-200 border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed">
+                Siguiente<i class="fa fa-chevron-right ml-1 text-xs"></i>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal confirmación anulación -->
+<div id="modal-anular" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true">
+  <div class="absolute inset-0 bg-black bg-opacity-40" onclick="cerrarModalAnular()"></div>
+  <div class="relative bg-white rounded-xl shadow-2xl w-full max-w-md border border-gray-200">
+    <div class="px-5 py-4 border-b flex items-center gap-3">
+      <div class="w-9 h-9 rounded-full bg-red-100 text-red-600 flex items-center justify-center">
+        <i class="fa fa-ban"></i>
+      </div>
+      <h3 class="font-bold text-gray-900 text-sm">Anular Guía de Remisión</h3>
+    </div>
+    <div class="px-5 py-4">
+      <p class="text-sm text-gray-700">¿Está seguro de que desea anular la guía <strong id="modal-anular-numero"></strong>? Esta acción no se puede deshacer.</p>
+      <div id="modal-anular-error" class="hidden mt-2 p-2 rounded bg-red-50 text-red-700 text-xs border border-red-200"></div>
+    </div>
+    <div class="px-5 py-3 border-t bg-gray-50 flex justify-end gap-2">
+      <button type="button" onclick="cerrarModalAnular()" id="btn-cancelar-anular" class="px-4 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-semibold">Cancelar</button>
+      <button type="button" onclick="confirmarAnulacion()" id="btn-confirmar-anular" class="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Sí, anular</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CSRF helper ─────────────────────────────────────────
+function getCookie(name) {
+  let v = null;
+  document.cookie.split(';').forEach(c => {
+    c = c.trim();
+    if (c.startsWith(name + '=')) v = decodeURIComponent(c.slice(name.length + 1));
+  });
+  return v;
+}
+
+// ── Dropdown de acciones ─────────────────────────────────
+function guiasToggleDropdown(btn, id) {
+  const panel = document.getElementById('guias-dropdown-panel-' + id);
+  document.querySelectorAll('.guia-dropdown-wrapper .dropdown-panel').forEach(p => { if (p !== panel) p.classList.add('hidden'); });
+  panel.classList.toggle('hidden');
+  if (!panel.classList.contains('hidden')) {
+    const rect = btn.getBoundingClientRect();
+    panel.style.top = (rect.bottom + window.scrollY + 2) + 'px';
+    panel.style.left = (rect.left + window.scrollX - panel.offsetWidth + rect.width) + 'px';
+  }
+}
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.guia-dropdown-wrapper')) {
+    document.querySelectorAll('.guia-dropdown-wrapper .dropdown-panel').forEach(p => p.classList.add('hidden'));
+  }
+});
+
+// ── Modal anular ─────────────────────────────────────────
+let _anularGuiaId = null;
+
+function anularGuia(id, numero) {
+  _anularGuiaId = id;
+  document.getElementById('modal-anular-numero').textContent = numero;
+  document.getElementById('modal-anular-error').classList.add('hidden');
+  const modal = document.getElementById('modal-anular');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function cerrarModalAnular() {
+  const modal = document.getElementById('modal-anular');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  _anularGuiaId = null;
+}
+
+function confirmarAnulacion() {
+  if (!_anularGuiaId) return;
+  const btn = document.getElementById('btn-confirmar-anular');
+  btn.disabled = true;
+  btn.textContent = 'Anulando…';
+
+  fetch('/inventario/guias-remision/' + _anularGuiaId + '/anular/', {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': getCookie('csrftoken'),
+      'Content-Type': 'application/json'
+    },
+    credentials: 'same-origin'
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      cerrarModalAnular();
+      window.location.reload();
+    } else {
+      const errEl = document.getElementById('modal-anular-error');
+      errEl.textContent = data.message || 'No se pudo anular la guía.';
+      errEl.classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = 'Sí, anular';
+    }
+  })
+  .catch(() => {
+    const errEl = document.getElementById('modal-anular-error');
+    errEl.textContent = 'Error de conexión al intentar anular.';
+    errEl.classList.remove('hidden');
+    btn.disabled = false;
+    btn.textContent = 'Sí, anular';
+  });
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModalAnular(); });
+
+// ── Paginación y filtros ─────────────────────────────────
+let paginaActual = 1;
+const POR_PAGINA = 10;
+let filasOriginales = [];
+let filasFiltradas = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+  filasOriginales = Array.from(document.querySelectorAll('.guia-row'));
+  filasFiltradas = [...filasOriginales];
+  aplicarFiltros();
+});
+
+function aplicarFiltros() {
+  const texto = (document.getElementById('buscar-guia').value || '').toLowerCase().trim();
+  const estado = document.getElementById('filtro-estado').value;
+  const desde = document.getElementById('fecha-desde').value;
+  const hasta = document.getElementById('fecha-hasta').value;
+
+  filasFiltradas = filasOriginales.filter(fila => {
+    // Texto
+    if (texto && !fila.textContent.toLowerCase().includes(texto)) return false;
+    // Estado
+    if (estado && fila.dataset.estado !== estado) return false;
+    // Fecha
+    if (desde || hasta) {
+      const f = fila.dataset.fecha || '';
+      if (desde && f < desde) return false;
+      if (hasta && f > hasta) return false;
+    }
+    return true;
+  });
+
+  const tvEl = document.getElementById('total-visible');
+  if (tvEl) tvEl.textContent = filasFiltradas.length;
+
+  paginaActual = 1;
+  renderPagina();
+}
+
+function limpiarFiltros() {
+  document.getElementById('buscar-guia').value = '';
+  document.getElementById('filtro-estado').value = '';
+  document.getElementById('fecha-desde').value = '';
+  document.getElementById('fecha-hasta').value = '';
+  aplicarFiltros();
+}
+
+function renderPagina() {
+  filasOriginales.forEach(f => f.style.display = 'none');
+  const total = filasFiltradas.length;
+  const totalPags = Math.ceil(total / POR_PAGINA);
+  const inicio = (paginaActual - 1) * POR_PAGINA;
+  const fin = Math.min(inicio + POR_PAGINA, total);
+
+  filasFiltradas.forEach((f, i) => { f.style.display = (i >= inicio && i < fin) ? '' : 'none'; });
+
+  // Info
+  const rangoEl = document.getElementById('rango-actual');
+  const totalEl = document.getElementById('total-guias');
+  if (rangoEl) rangoEl.textContent = total === 0 ? '0' : `${inicio+1}–${fin}`;
+  if (totalEl) totalEl.textContent = total;
+
+  // Botones prev/next
+  const btnAnt = document.getElementById('btn-anterior');
+  const btnSig = document.getElementById('btn-siguiente');
+  if (btnAnt) { btnAnt.disabled = paginaActual <= 1; btnAnt.classList.toggle('opacity-50', paginaActual <= 1); }
+  if (btnSig) { btnSig.disabled = paginaActual >= totalPags; btnSig.classList.toggle('opacity-50', paginaActual >= totalPags); }
+
+  // Paginación contenedor
+  const cont = document.getElementById('paginacion-container');
+  if (cont) cont.style.display = total <= POR_PAGINA ? 'none' : 'flex';
+
+  // Números de página
+  const nums = document.getElementById('numeros-pagina');
+  if (nums) {
+    nums.innerHTML = '';
+    const desde = Math.max(1, paginaActual - 2);
+    const hasta = Math.min(totalPags, paginaActual + 2);
+    for (let n = desde; n <= hasta; n++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = n;
+      btn.onclick = () => irAPagina(n);
+      btn.className = n === paginaActual
+        ? 'px-2.5 py-1 text-xs font-bold rounded bg-green-600 text-white border border-green-600'
+        : 'px-2.5 py-1 text-xs font-medium rounded bg-white text-gray-700 border border-gray-300 hover:bg-gray-100';
+      nums.appendChild(btn);
+    }
+  }
+}
+
+function cambiarPagina(dir) {
+  const total = filasFiltradas.length;
+  const totalPags = Math.ceil(total / POR_PAGINA);
+  const nueva = paginaActual + dir;
+  if (nueva >= 1 && nueva <= totalPags) { paginaActual = nueva; renderPagina(); }
+}
+function irAPagina(n) { paginaActual = n; renderPagina(); }
+</script>
+
+{% endblock %}

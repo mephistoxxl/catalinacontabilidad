@@ -1,0 +1,58 @@
+<style>
+    .header-profile-link,
+    .header-profile-link:hover,
+    .header-profile-link:focus,
+    .header-logout-btn,
+    .header-logout-btn:hover,
+    .header-logout-btn:focus {
+        text-decoration: none !important;
+    }
+</style>
+
+<header class="bg-white shadow-md px-4 py-2 flex items-center justify-between">
+    <!-- Mobile menu button -->
+    <div class="lg:hidden">
+        <button id="mobile-menu-button" class="p-1 rounded-md text-gray-600 hover:bg-gray-100 focus:outline-none transition-colors">
+            <i class="fa fa-bars text-lg"></i>
+        </button>
+    </div>
+
+    <!-- Spacer -->
+    <div class="hidden lg:block"></div>
+
+    <!-- User area -->
+    <div class="ml-auto flex items-center" style="gap: 12px;">
+
+        <!-- Información de la Empresa (RUC y Razón Social) Separada -->
+        {% if user.empresas.first %}
+        <div style="display:flex; flex-direction:column; align-items:flex-end; line-height:1.2; padding-right: 12px; border-right: 1px solid #d1d5db;">
+            <span style="font-size:0.75rem; font-weight:600; color:#374151;">{{ user.empresas.first.razon_social|truncatechars:35 }}</span>
+            <span style="font-size:0.7rem; color:#6b7280;">RUC: {{ user.empresas.first.ruc }}</span>
+        </div>
+        {% endif %}
+
+        <!-- Perfil y Cerrar Sesión juntos -->
+        <div style="display:flex; align-items:center; gap: 2px;">
+            <!-- Nombre e ícono usuario -->
+            <a href="/inventario/perfil/ver/{{ user.id }}"
+               class="header-profile-link"
+               title="Editar perfil"
+               style="display:flex; align-items:center; gap:6px; text-decoration:none; color:inherit; padding:6px 8px; border-radius:6px; transition:background .2s;"
+               onmouseover="this.style.background='#f3f4f6'"
+               onmouseout="this.style.background='transparent'">
+                <em class="fa fa-user" style="font-size:1.1rem; color:#111827;"></em>
+            </a>
+
+            <!-- Botón cerrar sesión -->
+            <a href="/inventario/salir"
+               class="header-logout-btn"
+               title="Cerrar sesión"
+               style="display:flex; align-items:center; justify-content:center; padding:6px 8px; border-radius:6px; color:#dc2626; text-decoration:none; transition:background .2s;"
+               onmouseover="this.style.background='#fee2e2'"
+               onmouseout="this.style.background='transparent'">
+                <i class="fa fa-power-off" style="font-size:1.2rem;"></i>
+            </a>
+        </div>
+
+    </div>
+</header>
