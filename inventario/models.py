@@ -593,7 +593,14 @@ class Producto(models.Model):
         default=False,
         help_text='Si está marcado, es un combo/receta'
     )
+    stock_minimo = models.DecimalField(
+        max_digits=10, 
+        decimal_places=4, 
+        default=0,
+        help_text='Punto de reorden. Te avisa si el stock cae de este número.'
+    )
     categoria = models.CharField(max_length=20, choices=decisiones)
+    categoria_real = models.ForeignKey('CategoriaProducto', on_delete=models.SET_NULL, null=True, blank=True, help_text='Categoría real del producto')
     iva = models.CharField(max_length=10, choices=tiposIVA)
     costo_actual = models.DecimalField(max_digits=9, decimal_places=2, blank=True, null=True, default=0)
     imagen = models.ImageField(
@@ -4965,6 +4972,7 @@ class DetalleMovimiento(models.Model):
     empresa = models.ForeignKey('Empresa', on_delete=models.CASCADE, related_name='detalles_movimientos')
     movimiento = models.ForeignKey(MovimientoInventario, on_delete=models.CASCADE, related_name='detalles')
     producto = models.ForeignKey('Producto', on_delete=models.CASCADE)
+    lote = models.ForeignKey("Lote", on_delete=models.SET_NULL, null=True, blank=True, help_text="Lote afectado")
     cantidad = models.IntegerField()
     costo_unitario = models.DecimalField(max_digits=10, decimal_places=4, default=0)
     saldo_posterior = models.IntegerField(help_text="Stock resultante en la bodega afectada después del movimiento")
@@ -5052,3 +5060,74 @@ class ComponenteKit(models.Model):
 
 # Importar modelos de planes
 from .models_planes import Plan, EmpresaPlan, HistorialPlan
+
+# ------------------------------- COMPRAS A PROVEEDORES ------------------------------------------------
+class FacturaCompra(models.Model):
+    empresa = models.ForeignKey('Empresa', on_delete=models.CASCADE)
+    proveedor = models.ForeignKey('Proveedor', on_delete=models.CASCADE)
+    fecha_emision = models.DateField(default=timezone.now)
+    numero_comprobante = models.CharField(max_length=50)
+    bodega_destino = models.ForeignKey('Bodega', on_delete=models.CASCADE)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    total_iva = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    total = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    observacion = models.TextField(blank=True, null=True)
+    fecha_registro = models.DateTimeField(auto_now_add=True)
+    
+    objects = TenantManager()
+    _unsafe_objects = models.Manager()
+
+    def __str__(self):
+        return f"Compra {self.numero_comprobante} - {self.proveedor.razon_social}"
+
+class DetalleFacturaCompra(models.Model):
+    factura = models.ForeignKey(FacturaCompra, on_delete=models.CASCADE, related_name='detalles')
+    producto = models.ForeignKey('Producto', on_delete=models.CASCADE)
+    cantidad = models.DecimalField(max_digits=12, decimal_places=4)
+    costo_unitario = models.DecimalField(max_digits=12, decimal_places=4)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=4)
+    lote_numero = models.CharField(max_length=100, blank=True, null=True)
+    lote_caducidad = models.DateField(blank=True, null=True)
+
+    def __str__(self):
+        return f"{self.cantidad} x {self.producto.descripcion}"
+
+# ----------------------------- ATRIBUTOS Y CATEGORÍAS -------------------------------
+class CategoriaProducto(models.Model):
+    empresa = models.ForeignKey('Empresa', on_delete=models.CASCADE)
+    nombre = models.CharField(max_length=100)
+    descripcion = models.TextField(blank=True, null=True)
+
+    objects = TenantManager()
+    _unsafe_objects = models.Manager()
+
+    def __str__(self):
+        return self.nombre
+
+class Atributo(models.Model):
+    empresa = models.ForeignKey('Empresa', on_delete=models.CASCADE)
+    nombre = models.CharField(max_length=50) # Ej. Color, Talla, Material
+    
+    objects = TenantManager()
+    _unsafe_objects = models.Manager()
+
+    def __str__(self):
+        return self.nombre
+
+class AtributoValor(models.Model):
+    atributo = models.ForeignKey(Atributo, on_delete=models.CASCADE, related_name='valores')
+    valor = models.CharField(max_length=50) # Ej. Rojo, M, Algodón
+    
+    def __str__(self):
+        return f"{self.atributo.nombre}: {self.valor}"
+
+class ProductoAtributo(models.Model):
+    producto = models.ForeignKey('Producto', on_delete=models.CASCADE, related_name='atributos')
+    atributo = models.ForeignKey(Atributo, on_delete=models.CASCADE)
+    valor = models.ForeignKey(AtributoValor, on_delete=models.CASCADE)
+    
+    class Meta:
+        unique_together = ('producto', 'atributo')
+
+    def __str__(self):
+        return f"{self.producto.descripcion} - {self.atributo.nombre}: {self.valor.valor}"

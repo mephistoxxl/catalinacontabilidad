@@ -2499,6 +2499,21 @@ class AgregarProducto(LoginRequiredMixin, View):
                 prod.empresa = empresa
                 prod.save()  # El método save() del modelo calculará precio_iva1 y precio_iva2
                 
+                # ✅ Guardar atributos dinámicos
+                atributos_json = request.POST.get('atributos_json')
+                if atributos_json:
+                    try:
+                        import json
+                        atributos = json.loads(atributos_json)
+                        for attr in atributos:
+                            ProductoAtributo.objects.create(
+                                producto=prod,
+                                atributo_id=attr['atributo_id'],
+                                valor_id=attr['valor_id']
+                            )
+                    except Exception as ex:
+                        print("Error al guardar atributos: ", ex)
+                
                 print(f"✅ Producto guardado exitosamente: {prod.codigo} - {prod.descripcion}")
 
                 form = ProductoFormulario()
@@ -3852,20 +3867,15 @@ class EmitirFactura(LoginRequiredMixin, View):
                         )
                         print(f"   📝 Info adicional agregada al detalle: {info_adic[:50]}...")
                     
-                    # ✅ DESCONTAR INVENTARIO: Solo si el producto tiene_inventario=True
-                    if producto and getattr(producto, 'tiene_inventario', False):
-                        from inventario.models import Bodega, ProductoBodega, MovimientoInventario, DetalleMovimiento
+                    # ✅ DESCONTAR INVENTARIO O COMPONENTES (KITS / LOTES)
+                    if producto and (getattr(producto, 'tiene_inventario', False) or getattr(producto, 'es_kit', False)):
+                        from inventario.models import Bodega, ProductoBodega, MovimientoInventario, DetalleMovimiento, LoteBodega, ComponenteKit
                         from django.utils import timezone
                         
                         bodega_origen = Bodega.objects.filter(empresa=empresa, es_principal=True).first()
                         if not bodega_origen:
                             bodega_origen, _ = Bodega.objects.get_or_create(empresa=empresa, es_principal=True, defaults={'nombre': 'Bodega Principal'})
 
-                        prod_bodega, _ = ProductoBodega.objects.get_or_create(empresa=empresa, producto=producto, bodega=bodega_origen, defaults={'stock_actual': producto.disponible or 0})
-                        
-                        prod_bodega.stock_actual -= cantidad
-                        prod_bodega.save()
-                        
                         if not movimiento_venta:
                             movimiento_venta = MovimientoInventario.objects.create(
                                 empresa=empresa,
@@ -3875,25 +3885,81 @@ class EmitirFactura(LoginRequiredMixin, View):
                                 bodega_origen=bodega_origen,
                                 referencia=f"Factura {factura.establecimiento}-{factura.punto_emision}-{factura.secuencia}"
                             )
-                        
-                        DetalleMovimiento.objects.create(
-                            empresa=empresa,
-                            movimiento=movimiento_venta,
-                            producto=producto,
-                            cantidad=cantidad,
-                            costo_unitario=producto.costo_actual or Decimal('0.00'),
-                            saldo_posterior=prod_bodega.stock_actual
-                        )
-                        
-                        if producto.disponible is None:
-                            producto.disponible = 0
-                        producto.disponible -= cantidad
-                        producto.save()
-                        
-                        print(f"   📦 Inventario actualizado en {bodega_origen.nombre}: {producto.codigo} - Stock restante: {prod_bodega.stock_actual}")
+
+                        # Función auxiliar para descontar un producto físico
+                        def descontar_producto_fisico(prod, cant_descontar):
+                            prod_bod, _ = ProductoBodega.objects.get_or_create(empresa=empresa, producto=prod, bodega=bodega_origen, defaults={'stock_actual': prod.disponible or 0})
+                            prod_bod.stock_actual -= cant_descontar
+                            prod_bod.save()
+                            
+                            if getattr(prod, 'maneja_lotes', False):
+                                # FEFO Logic
+                                lotes_disp = LoteBodega.objects.filter(
+                                    bodega=bodega_origen,
+                                    lote__producto=prod,
+                                    stock_actual__gt=0
+                                ).select_related('lote').order_by('lote__fecha_caducidad')
+                                
+                                cant_pendiente = cant_descontar
+                                for lb in lotes_disp:
+                                    if cant_pendiente <= 0:
+                                        break
+                                    descuento = min(lb.stock_actual, cant_pendiente)
+                                    lb.stock_actual -= descuento
+                                    lb.save()
+                                    cant_pendiente -= descuento
+                                    
+                                    DetalleMovimiento.objects.create(
+                                        empresa=empresa,
+                                        movimiento=movimiento_venta,
+                                        producto=prod,
+                                        cantidad=descuento,
+                                        costo_unitario=prod.costo_actual or Decimal('0.00'),
+                                        saldo_posterior=prod_bod.stock_actual,
+                                        lote=lb.lote
+                                    )
+                                # Si sobra cant_pendiente, significa que vendió más lotes de los registrados.
+                                # Como es facturación, permitimos stock negativo en el Kárdex general
+                                # pero no registramos lote para la diferencia.
+                                if cant_pendiente > 0:
+                                    DetalleMovimiento.objects.create(
+                                        empresa=empresa,
+                                        movimiento=movimiento_venta,
+                                        producto=prod,
+                                        cantidad=cant_pendiente,
+                                        costo_unitario=prod.costo_actual or Decimal('0.00'),
+                                        saldo_posterior=prod_bod.stock_actual
+                                    )
+                            else:
+                                DetalleMovimiento.objects.create(
+                                    empresa=empresa,
+                                    movimiento=movimiento_venta,
+                                    producto=prod,
+                                    cantidad=cant_descontar,
+                                    costo_unitario=prod.costo_actual or Decimal('0.00'),
+                                    saldo_posterior=prod_bod.stock_actual
+                                )
+                            
+                            if prod.disponible is None:
+                                prod.disponible = 0
+                            prod.disponible -= cant_descontar
+                            prod.save()
+                            print(f"   📦 Inventario actualizado en {bodega_origen.nombre}: {prod.codigo} - Stock restante: {prod_bod.stock_actual}")
+
+                        if getattr(producto, 'es_kit', False):
+                            # Descontar todos los componentes del kit
+                            componentes = ComponenteKit.objects.filter(kit=producto).select_related('producto_hijo')
+                            for comp in componentes:
+                                cant_componente = cantidad * comp.cantidad
+                                if getattr(comp.producto_hijo, 'tiene_inventario', False):
+                                    descontar_producto_fisico(comp.producto_hijo, cant_componente)
+                            print(f"   🧩 Kit descontado: {producto.codigo}")
+                        else:
+                            # Producto normal
+                            descontar_producto_fisico(producto, cantidad)
                     elif producto:
                         print(f"   ℹ️ Producto {producto.codigo} no controla inventario - no se descuenta")
-                    
+
                     # Forzar valores correctos después del save
                     DetalleFactura.objects.filter(id=detalle.id).update(
                         sub_total=subtotal,
@@ -11543,8 +11609,144 @@ class TransferirMercaderia(LoginRequiredMixin, View):
 
 class AjusteInventario(LoginRequiredMixin, View):
     login_url = '/inventario/login'
+    
     def get(self, request):
-        return HttpResponse('Vista en construccion')
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            return redirect('inventario:panel')
+            
+        bodegas = Bodega.objects.filter(empresa_id=empresa_id, activa=True)
+        productos = Producto.objects.filter(empresa_id=empresa_id, tiene_inventario=True)
+        
+        contexto = complementarContexto({'bodegas': bodegas, 'productos': productos}, request.user)
+        return render(request, 'inventario/kardex/ajuste_manual.html', contexto)
+        
+    def post(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        tipo = request.POST.get('tipo')
+        bodega_id = request.POST.get('bodega_id')
+        producto_id = request.POST.get('producto_id')
+        cantidad = Decimal(request.POST.get('cantidad', '0'))
+        motivo = request.POST.get('motivo')
+        numero_lote = request.POST.get('numero_lote')
+        fecha_caducidad = request.POST.get('fecha_caducidad')
+
+        try:
+            with transaction.atomic():
+                bodega = Bodega.objects.get(id=bodega_id, empresa_id=empresa_id)
+                producto = Producto.objects.get(id=producto_id, empresa_id=empresa_id)
+                
+                # Fetch or create ProductoBodega
+                prod_bodega, created = ProductoBodega.objects.get_or_create(
+                    producto=producto,
+                    bodega=bodega,
+                    defaults={'stock_actual': 0}
+                )
+
+                if tipo == 'INGRESO':
+                    # Incrementar stock
+                    prod_bodega.stock_actual += cantidad
+                    prod_bodega.save()
+                    
+                    mov = MovimientoInventario.objects.create(
+                        empresa_id=empresa_id,
+                        tipo='INGRESO',
+                        motivo='AJUSTE_POS',
+                        usuario=request.user,
+                        bodega_destino=bodega,
+                        observacion=motivo
+                    )
+                    
+                    # Logica de Lotes
+                    lote_obj = None
+                    if producto.maneja_lotes:
+                        if not numero_lote or not fecha_caducidad:
+                            raise Exception("Número de lote y fecha de caducidad son obligatorios para este producto.")
+                        lote_obj, _ = Lote.objects.get_or_create(
+                            empresa_id=empresa_id,
+                            producto=producto,
+                            numero_lote=numero_lote,
+                            defaults={'fecha_caducidad': fecha_caducidad}
+                        )
+                        lote_bodega, _ = LoteBodega.objects.get_or_create(
+                            lote=lote_obj,
+                            bodega=bodega,
+                            defaults={'stock_actual': 0}
+                        )
+                        lote_bodega.stock_actual += cantidad
+                        lote_bodega.save()
+
+                    DetalleMovimiento.objects.create(
+                        empresa_id=empresa_id,
+                        movimiento=mov,
+                        producto=producto,
+                        cantidad=cantidad,
+                        costo_unitario=producto.costo_actual or 0,
+                        saldo_posterior=prod_bodega.stock_actual,
+                        lote=lote_obj
+                    )
+                    
+                elif tipo == 'EGRESO':
+                    if prod_bodega.stock_actual < cantidad:
+                        raise Exception(f"Stock insuficiente. Disponible: {prod_bodega.stock_actual}")
+                    
+                    prod_bodega.stock_actual -= cantidad
+                    prod_bodega.save()
+                    
+                    mov = MovimientoInventario.objects.create(
+                        empresa_id=empresa_id,
+                        tipo='EGRESO',
+                        motivo='AJUSTE_NEG',
+                        usuario=request.user,
+                        bodega_origen=bodega,
+                        observacion=motivo
+                    )
+                    
+                    if producto.maneja_lotes:
+                        # FEFO Logic
+                        lotes_disponibles = LoteBodega.objects.filter(
+                            bodega=bodega,
+                            lote__producto=producto,
+                            stock_actual__gt=0
+                        ).select_related('lote').order_by('lote__fecha_caducidad')
+                        
+                        cantidad_por_descontar = cantidad
+                        for lb in lotes_disponibles:
+                            if cantidad_por_descontar <= 0:
+                                break
+                            descuento = min(lb.stock_actual, cantidad_por_descontar)
+                            lb.stock_actual -= descuento
+                            lb.save()
+                            cantidad_por_descontar -= descuento
+                            
+                            DetalleMovimiento.objects.create(
+                                empresa_id=empresa_id,
+                                movimiento=mov,
+                                producto=producto,
+                                cantidad=descuento,
+                                costo_unitario=producto.costo_actual or 0,
+                                saldo_posterior=prod_bodega.stock_actual,
+                                lote=lb.lote
+                            )
+                        if cantidad_por_descontar > 0:
+                            raise Exception("No hay suficientes lotes con stock para cubrir la cantidad solicitada.")
+                    else:
+                        DetalleMovimiento.objects.create(
+                            empresa_id=empresa_id,
+                            movimiento=mov,
+                            producto=producto,
+                            cantidad=cantidad,
+                            costo_unitario=producto.costo_actual or 0,
+                            saldo_posterior=prod_bodega.stock_actual
+                        )
+
+                messages.success(request, 'Ajuste de inventario registrado correctamente.')
+                return redirect('inventario:ajuste_inventario')
+                
+        except Exception as e:
+            messages.error(request, f'Error: {str(e)}')
+            return redirect('inventario:ajuste_inventario')
+
         
 def descargar_pdf_transferencia(request, pk):
     return HttpResponse('PDF en construccion')
@@ -11598,3 +11800,331 @@ class ConfigurarKit(LoginRequiredMixin, View):
             return JsonResponse({'status': 'error', 'message': 'Acción inválida.'})
         except Exception as e:
             return JsonResponse({'status': 'error', 'message': str(e)})
+
+# ----------------------------- REPORTES ANALÍTICOS (FASE 4) -------------------------------
+from django.db.models import Sum, Count, F, Value
+from django.db.models.functions import Coalesce
+from datetime import timedelta
+
+class ReportesAnaliticos(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            messages.error(request, 'Debe seleccionar una empresa activa.')
+            return redirect('inventario:panel')
+
+        hoy = timezone.now().date()
+        hace_30_dias = hoy - timedelta(days=30)
+        hace_6_meses = hoy - timedelta(days=180)
+
+        # 1. Productos Estrella (Más vendidos en los últimos 30 días)
+        productos_estrella = (
+            DetalleMovimiento.objects.filter(
+                empresa_id=empresa_id,
+                movimiento__tipo='EGRESO',
+                movimiento__motivo='VENTA',
+                movimiento__fecha__date__gte=hace_30_dias
+            )
+            .values('producto__codigo', 'producto__descripcion')
+            .annotate(total_vendido=Sum('cantidad'))
+            .order_by('-total_vendido')[:10]
+        )
+
+        # 2. Stock Muerto (Sin ventas en los últimos 6 meses, pero con stock)
+        productos_con_stock = Producto.objects.filter(
+            empresa_id=empresa_id,
+            tiene_inventario=True,
+            disponible__gt=0
+        )
+        
+        productos_vendidos_recientemente = DetalleMovimiento.objects.filter(
+            empresa_id=empresa_id,
+            movimiento__tipo='EGRESO',
+            movimiento__motivo='VENTA',
+            movimiento__fecha__date__gte=hace_6_meses
+        ).values_list('producto_id', flat=True)
+
+        stock_muerto = productos_con_stock.exclude(id__in=productos_vendidos_recientemente)[:20]
+
+        # 3. Punto de Reorden (Stock <= Stock Mínimo)
+        quiebre_stock = Producto.objects.filter(
+            empresa_id=empresa_id,
+            tiene_inventario=True
+        ).annotate(
+            stock_actual_val=Coalesce('disponible', Value(0))
+        ).filter(
+            stock_actual_val__lte=F('stock_minimo'),
+            stock_minimo__gt=0
+        )
+
+        # 4. Lotes por Vencer (Caducidad <= 30 días)
+        fecha_limite_caducidad = hoy + timedelta(days=30)
+        lotes_por_vencer = LoteBodega.objects.filter(
+            lote__empresa_id=empresa_id,
+            stock_actual__gt=0,
+            lote__fecha_caducidad__lte=fecha_limite_caducidad
+        ).select_related('lote', 'lote__producto', 'bodega').order_by('lote__fecha_caducidad')
+
+        contexto = {
+            'productos_estrella': productos_estrella,
+            'stock_muerto': stock_muerto,
+            'quiebre_stock': quiebre_stock,
+            'lotes_por_vencer': lotes_por_vencer,
+        }
+        
+        contexto = complementarContexto(contexto, request.user)
+        return render(request, 'inventario/reportes/reportes_analiticos.html', contexto)
+
+# ----------------------------- MÓDULO FACTURAS DE COMPRA -------------------------------
+from .models import FacturaCompra, DetalleFacturaCompra, Proveedor
+from decimal import Decimal
+from django.db import transaction
+
+class ListarFacturasCompraView(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            return redirect('inventario:panel')
+
+        compras = FacturaCompra.objects.filter(empresa_id=empresa_id).order_by('-fecha_registro')
+        contexto = complementarContexto({'compras': compras}, request.user)
+        return render(request, 'inventario/compras/listar_compras.html', contexto)
+
+class RegistrarFacturaCompraView(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            return redirect('inventario:panel')
+
+        proveedores = Proveedor.objects.filter(empresa_id=empresa_id)
+        bodegas = Bodega.objects.filter(empresa_id=empresa_id)
+        productos = Producto.objects.filter(empresa_id=empresa_id, tiene_inventario=True)
+        
+        contexto = {
+            'proveedores': proveedores,
+            'bodegas': bodegas,
+            'productos': productos,
+        }
+        contexto = complementarContexto(contexto, request.user)
+        return render(request, 'inventario/compras/registrar_compra.html', contexto)
+
+    def post(self, request):
+        try:
+            empresa_id = request.session.get('empresa_activa')
+            proveedor_id = request.POST.get('proveedor')
+            bodega_id = request.POST.get('bodega')
+            fecha_emision = request.POST.get('fecha_emision')
+            numero_comprobante = request.POST.get('numero_comprobante')
+            observacion = request.POST.get('observacion', '')
+
+            # Arrays del detalle
+            productos_ids = request.POST.getlist('productos[]')
+            cantidades = request.POST.getlist('cantidades[]')
+            costos = request.POST.getlist('costos[]')
+            lotes = request.POST.getlist('lotes[]')
+            caducidades = request.POST.getlist('caducidades[]')
+            
+            with transaction.atomic():
+                proveedor = Proveedor.objects.get(id=proveedor_id, empresa_id=empresa_id)
+                bodega = Bodega.objects.get(id=bodega_id, empresa_id=empresa_id)
+                
+                factura = FacturaCompra.objects.create(
+                    empresa_id=empresa_id,
+                    proveedor=proveedor,
+                    fecha_emision=fecha_emision,
+                    numero_comprobante=numero_comprobante,
+                    bodega_destino=bodega,
+                    observacion=observacion,
+                    subtotal=Decimal('0'),
+                    total_iva=Decimal('0'),
+                    total=Decimal('0')
+                )
+                
+                subtotal_general = Decimal('0')
+                
+                movimiento_ingreso = MovimientoInventario.objects.create(
+                    empresa_id=empresa_id,
+                    fecha=timezone.now(),
+                    tipo='INGRESO',
+                    motivo='COMPRA',
+                    usuario=request.user,
+                    bodega_destino=bodega,
+                    referencia=f"Compra {numero_comprobante}"
+                )
+
+                for idx, prod_id in enumerate(productos_ids):
+                    producto = Producto.objects.get(id=prod_id, empresa_id=empresa_id)
+                    cantidad = Decimal(cantidades[idx])
+                    costo_unit = Decimal(costos[idx])
+                    subtotal_linea = cantidad * costo_unit
+                    
+                    lote_num = lotes[idx].strip() if idx < len(lotes) and lotes[idx].strip() else None
+                    caduc_str = caducidades[idx].strip() if idx < len(caducidades) and caducidades[idx].strip() else None
+                    
+                    # 1. Guardar detalle
+                    DetalleFacturaCompra.objects.create(
+                        factura=factura,
+                        producto=producto,
+                        cantidad=cantidad,
+                        costo_unitario=costo_unit,
+                        subtotal=subtotal_linea,
+                        lote_numero=lote_num,
+                        lote_caducidad=caduc_str
+                    )
+                    
+                    subtotal_general += subtotal_linea
+                    
+                    # 2. Actualizar stock y costo si tiene inventario
+                    if getattr(producto, 'tiene_inventario', False):
+                        prod_bod, _ = ProductoBodega.objects.get_or_create(empresa_id=empresa_id, producto=producto, bodega=bodega, defaults={'stock_actual': 0})
+                        prod_bod.stock_actual += cantidad
+                        prod_bod.save()
+                        
+                        # Actualizar el costo del producto al nuevo costo de compra (costo de reposición)
+                        producto.costo_actual = costo_unit
+                        
+                        if producto.disponible is None:
+                            producto.disponible = 0
+                        producto.disponible += cantidad
+                        producto.save()
+                        
+                        lote_obj = None
+                        if getattr(producto, 'maneja_lotes', False):
+                            if not lote_num or not caduc_str:
+                                raise Exception(f"El producto {producto.descripcion} requiere lote y fecha de caducidad.")
+                            lote_obj, _ = Lote.objects.get_or_create(
+                                empresa_id=empresa_id,
+                                producto=producto,
+                                numero_lote=lote_num,
+                                defaults={'fecha_caducidad': caduc_str}
+                            )
+                            lote_bodega, _ = LoteBodega.objects.get_or_create(
+                                lote=lote_obj,
+                                bodega=bodega,
+                                defaults={'stock_actual': 0}
+                            )
+                            lote_bodega.stock_actual += cantidad
+                            lote_bodega.save()
+
+                        DetalleMovimiento.objects.create(
+                            empresa_id=empresa_id,
+                            movimiento=movimiento_ingreso,
+                            producto=producto,
+                            cantidad=cantidad,
+                            costo_unitario=costo_unit,
+                            saldo_posterior=prod_bod.stock_actual,
+                            lote=lote_obj
+                        )
+                
+                # Actualizar totales
+                factura.subtotal = subtotal_general
+                factura.total = subtotal_general
+                factura.save()
+                
+                messages.success(request, f'Factura de compra {numero_comprobante} registrada exitosamente.')
+                return redirect('inventario:listar_compras')
+                
+        except Exception as e:
+            messages.error(request, f'Error al registrar la compra: {str(e)}')
+            return redirect('inventario:registrar_compra')
+
+# ----------------------------- VISTAS DE CATEGORÍAS Y ATRIBUTOS -------------------------------
+from .models import CategoriaProducto, Atributo, AtributoValor, ProductoAtributo
+from django.http import JsonResponse
+import json
+
+class GestionarCategoriasView(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        categorias = CategoriaProducto.objects.filter(empresa_id=empresa_id)
+        contexto = complementarContexto({'categorias': categorias}, request.user)
+        return render(request, 'inventario/catalogo/gestionar_categorias.html', contexto)
+
+    def post(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        accion = request.POST.get('accion')
+        
+        if accion == 'crear':
+            nombre = request.POST.get('nombre')
+            descripcion = request.POST.get('descripcion')
+            if nombre:
+                CategoriaProducto.objects.create(empresa_id=empresa_id, nombre=nombre, descripcion=descripcion)
+                messages.success(request, 'Categoría creada exitosamente.')
+        elif accion == 'eliminar':
+            cat_id = request.POST.get('categoria_id')
+            CategoriaProducto.objects.filter(id=cat_id, empresa_id=empresa_id).delete()
+            messages.success(request, 'Categoría eliminada.')
+            
+        return redirect('inventario:gestionar_categorias')
+
+class GestionarAtributosView(LoginRequiredMixin, View):
+    login_url = '/inventario/login'
+
+    def get(self, request):
+        from django.core.paginator import Paginator
+        empresa_id = request.session.get('empresa_activa')
+        atributos_lista = Atributo.objects.filter(empresa_id=empresa_id).prefetch_related('valores').order_by('-id')
+        
+        paginator = Paginator(atributos_lista, 3) # 3 atributos por página
+        page_number = request.GET.get('page')
+        atributos = paginator.get_page(page_number)
+
+        contexto = complementarContexto({'atributos': atributos}, request.user)
+        return render(request, 'inventario/catalogo/gestionar_atributos.html', contexto)
+
+    def post(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        accion = request.POST.get('accion')
+
+        if accion == 'crear_atributo':
+            nombre = request.POST.get('nombre')
+            if nombre:
+                Atributo.objects.create(empresa_id=empresa_id, nombre=nombre)
+                messages.success(request, 'Atributo creado.')
+        
+        elif accion == 'eliminar_atributo':
+            attr_id = request.POST.get('atributo_id')
+            Atributo.objects.filter(id=attr_id, empresa_id=empresa_id).delete()
+            messages.success(request, 'Atributo eliminado.')
+            
+        elif accion == 'crear_valor':
+            attr_id = request.POST.get('atributo_id')
+            valor = request.POST.get('valor')
+            if valor and attr_id:
+                atributo = Atributo.objects.filter(id=attr_id, empresa_id=empresa_id).first()
+                if atributo:
+                    # Permitir separar por comas para crear múltiples de golpe
+                    valores_lista = [v.strip() for v in valor.split(',') if v.strip()]
+                    for v_str in valores_lista:
+                        # Evitar duplicados exactos
+                        if not AtributoValor.objects.filter(atributo=atributo, valor=v_str).exists():
+                            AtributoValor.objects.create(atributo=atributo, valor=v_str)
+                    messages.success(request, 'Valores agregados exitosamente.')
+                    
+        elif accion == 'eliminar_valor':
+            valor_id = request.POST.get('valor_id')
+            AtributoValor.objects.filter(id=valor_id, atributo__empresa_id=empresa_id).delete()
+            messages.success(request, 'Valor eliminado.')
+
+        return redirect('inventario:gestionar_atributos')
+
+class ApiObtenerAtributosView(LoginRequiredMixin, View):
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        atributos = Atributo.objects.filter(empresa_id=empresa_id)
+        data = []
+        for attr in atributos:
+            data.append({
+                'id': attr.id,
+                'nombre': attr.nombre,
+                'valores': [{'id': v.id, 'valor': v.valor} for v in attr.valores.all()]
+            })
+        return JsonResponse({'atributos': data})

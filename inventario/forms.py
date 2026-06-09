@@ -1,7 +1,7 @@
 import datetime
 from decimal import Decimal
 from django import forms
-from .models import Producto, Cliente, Proveedor, Usuario, Opciones, Secuencia, Facturador, Almacen, FormaPago, Banco, Caja, Empresa
+from .models import Producto, Cliente, Proveedor, Usuario, Opciones, Secuencia, Facturador, Almacen, FormaPago, Banco, Caja, Empresa, CategoriaProducto
 from django.forms import ModelChoiceField
 from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
@@ -95,13 +95,14 @@ class ProductoFormulario(forms.ModelForm):
 
     class Meta:
         model = Producto
-        fields = ['codigo', 'codigo_barras', 'descripcion', 'precio', 'precio2', 'categoria', 'tiene_inventario', 'maneja_lotes', 'es_kit', 'disponible', 'iva', 'costo_actual', 'imagen']
+        fields = ['codigo', 'codigo_barras', 'descripcion', 'precio', 'precio2', 'categoria', 'categoria_real', 'tiene_inventario', 'maneja_lotes', 'es_kit', 'disponible', 'stock_minimo', 'iva', 'costo_actual', 'imagen']
         labels = {
             'descripcion': 'Descripción',
             'tiene_inventario': '¿Tiene inventario?',
             'maneja_lotes': '¿Maneja Lotes (Caducidad)?',
             'es_kit': '¿Es un Kit/Combo?',
             'disponible': 'Disponible',
+            'stock_minimo': 'Stock Mínimo (Alerta)',
             'iva': 'I.V.A:',
             'costo_actual': 'Costo actual:',
             'imagen': 'Imagen del producto',
@@ -111,10 +112,12 @@ class ProductoFormulario(forms.ModelForm):
             'codigo_barras': forms.TextInput(attrs={'placeholder': 'Código de barras del producto', 'id': 'codigo_barras', 'class': 'form-control'}),
             'descripcion': forms.TextInput(attrs={'placeholder': 'Descripción', 'id': 'descripcion', 'class': 'form-control'}),
             'categoria': forms.Select(attrs={'class': 'form-control', 'id': 'categoria'}),
+            'categoria_real': forms.Select(attrs={'class': 'form-control', 'id': 'categoria_real'}),
             'tiene_inventario': forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'tiene_inventario'}),
             'maneja_lotes': forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'maneja_lotes'}),
             'es_kit': forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'es_kit'}),
             'disponible': forms.NumberInput(attrs={'placeholder': 'Cantidad disponible', 'id': 'disponible', 'class': 'form-control', 'step': '1', 'min': '0', 'required': False}),
+            'stock_minimo': forms.NumberInput(attrs={'placeholder': 'Punto de reorden', 'id': 'stock_minimo', 'class': 'form-control', 'step': '0.01', 'min': '0', 'required': False}),
             'costo_actual': forms.NumberInput(attrs={'placeholder': 'Costo actual', 'id': 'costo_actual', 'class': 'form-control', 'step': '0.01', 'min': '0'}),
             'imagen': forms.FileInput(attrs={'class': 'form-control', 'id': 'imagen', 'accept': 'image/*'}),
         }
@@ -135,6 +138,9 @@ class ProductoFormulario(forms.ModelForm):
     def __init__(self, *args, empresa=None, **kwargs):
         self.empresa = empresa
         super(ProductoFormulario, self).__init__(*args, **kwargs)
+        if self.empresa:
+            self.fields['categoria_real'].queryset = CategoriaProducto.objects.filter(empresa_id=self.empresa.id)
+            
         if self.instance.pk:
             # El formulario se utiliza para editar un producto existente
             self.calcular_precios_con_iva(self.instance.precio, self.instance.precio2, self.instance.iva)

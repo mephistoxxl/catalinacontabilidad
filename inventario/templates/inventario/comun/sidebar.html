@@ -184,6 +184,12 @@
                                 Kárdex
                             </a>
                         </li>
+                        <li class="w-full">
+                            <a href="{% url 'inventario:reportes_inventario' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
+                                <i class="fa fa-chart-line mr-3 w-4 text-emerald-600"></i>
+                                Reportes Analíticos
+                            </a>
+                        </li>
                     </ul>
                 </li>
 
@@ -225,6 +231,31 @@
                                     <a href="/inventario/agregarProveedor" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
                                         <i class="fa fa-plus mr-3 w-4 text-gray-600"></i>
                                         Agregar proveedor
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+
+                        <!-- Facturas de Compra -->
+                        <li class="w-full">
+                            <button class="dropdown-btn flex items-center justify-between w-full px-6 py-4 text-sm hover:bg-gray-100 transition-colors text-black font-medium bg-white">
+                                <div class="flex items-center">
+                                    <i class="fa fa-truck mr-3 w-4 text-gray-600"></i>
+                                    Facturas de Compra
+                                </div>
+                                <i class="fa fa-chevron-down text-xs transform transition-transform text-gray-600"></i>
+                            </button>
+                            <ul class="dropdown-menu hidden pl-0 mt-1 space-y-1">
+                                <li class="w-full">
+                                    <a href="{% url 'inventario:registrar_compra' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
+                                        <i class="fa fa-plus mr-3 w-4 text-gray-600"></i>
+                                        Registrar Compra
+                                    </a>
+                                </li>
+                                <li class="w-full">
+                                    <a href="{% url 'inventario:listar_compras' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
+                                        <i class="fa fa-history mr-3 w-4 text-gray-600"></i>
+                                        Historial de Compras
                                     </a>
                                 </li>
                             </ul>
@@ -338,6 +369,18 @@
                                     <a href="/inventario/agregarProducto" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
                                         <i class="fa fa-plus mr-3 w-4 text-gray-600"></i>
                                         Agregar producto
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{% url 'inventario:gestionar_categorias' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white border-t border-gray-100">
+                                        <i class="fa fa-tags mr-3 w-4 text-gray-600"></i>
+                                        Categorías
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{% url 'inventario:gestionar_atributos' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
+                                        <i class="fa fa-sliders-h mr-3 w-4 text-gray-600"></i>
+                                        Atributos y Variaciones
                                     </a>
                                 </li>
                             </ul>

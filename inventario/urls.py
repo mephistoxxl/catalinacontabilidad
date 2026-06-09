@@ -263,6 +263,16 @@ urlpatterns = [
     path('transferir-mercaderia/', views.TransferirMercaderia.as_view(), name='transferir_mercaderia'),
     path('ajuste-inventario/', views.AjusteInventario.as_view(), name='ajuste_inventario'),
     path('transferencia/<int:pk>/pdf/', views.descargar_pdf_transferencia, name='pdf_transferencia'),
+    path('reportes-inventario/', views.ReportesAnaliticos.as_view(), name='reportes_inventario'),
+    
+    # Compras a Proveedores
+    path('compras/historial/', views.ListarFacturasCompraView.as_view(), name='listar_compras'),
+    path('compras/registrar/', views.RegistrarFacturaCompraView.as_view(), name='registrar_compra'),
+    
+    # Categorías y Atributos Dinámicos
+    path('catalogo/categorias/', views.GestionarCategoriasView.as_view(), name='gestionar_categorias'),
+    path('catalogo/atributos/', views.GestionarAtributosView.as_view(), name='gestionar_atributos'),
+    path('api/atributos/', views.ApiObtenerAtributosView.as_view(), name='api_obtener_atributos'),
 ]
 
 # Servir archivos de medios en desarrollo

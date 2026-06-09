@@ -1,0 +1,218 @@
+{% extends "inventario/base.html" %}
+{% load static %}
+
+{% block title %}Reportes Analíticos de Inventario{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 max-w-7xl mx-auto">
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-6 border-b pb-4">
+        <div>
+            <h1 class="text-3xl font-extrabold text-gray-800 tracking-tight">Reportes Analíticos</h1>
+            <p class="text-sm text-gray-500 mt-1">Monitorea la rotación, el stock muerto y las caducidades en tiempo real.</p>
+        </div>
+        <div>
+            <button onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md shadow-sm transition-colors text-sm font-semibold flex items-center">
+                <i class="fa fa-print mr-2"></i> Imprimir / Exportar
+            </button>
+        </div>
+    </div>
+
+    <!-- Contenedor Principal (Grid) -->
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+        <!-- 1. PRODUCTOS ESTRELLA (Top 10 Más Vendidos) -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
+            <div class="bg-gradient-to-r from-emerald-500 to-teal-400 px-5 py-4 border-b">
+                <h3 class="text-lg font-bold text-white flex items-center">
+                    <i class="fa fa-star text-yellow-200 mr-2 text-xl"></i> Productos Estrella
+                </h3>
+                <p class="text-emerald-50 text-xs mt-1">Top 10 productos con mayor volumen de ventas (últimos 30 días)</p>
+            </div>
+            <div class="p-0">
+                {% if productos_estrella %}
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Código</th>
+                                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Producto</th>
+                                <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Cant. Vendida</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-100">
+                            {% for p in productos_estrella %}
+                            <tr class="hover:bg-gray-50 transition-colors">
+                                <td class="px-4 py-3 text-gray-600 font-mono">{{ p.producto__codigo }}</td>
+                                <td class="px-4 py-3 font-semibold text-gray-800">{{ p.producto__descripcion }}</td>
+                                <td class="px-4 py-3 text-right font-bold text-emerald-600 bg-emerald-50/50">{{ p.total_vendido|floatformat:0 }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-6 text-center text-gray-500">
+                    <i class="fa fa-info-circle text-2xl text-gray-300 mb-2"></i>
+                    <p>No se registran ventas en los últimos 30 días.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 2. QUIEBRE DE STOCK / PUNTO DE REORDEN -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
+            <div class="bg-gradient-to-r from-rose-500 to-pink-500 px-5 py-4 border-b">
+                <h3 class="text-lg font-bold text-white flex items-center">
+                    <i class="fa fa-exclamation-triangle text-rose-100 mr-2 text-xl"></i> Alerta de Reorden
+                </h3>
+                <p class="text-rose-50 text-xs mt-1">Productos cuyo stock está por debajo del mínimo permitido</p>
+            </div>
+            <div class="p-0">
+                {% if quiebre_stock %}
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Producto</th>
+                                <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Stock Mínimo</th>
+                                <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Disponible</th>
+                                <th class="px-4 py-3 text-center font-medium text-gray-500 uppercase tracking-wider">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-100">
+                            {% for p in quiebre_stock %}
+                            <tr class="hover:bg-rose-50/50 transition-colors">
+                                <td class="px-4 py-3">
+                                    <span class="font-bold text-gray-800 block">{{ p.descripcion }}</span>
+                                    <span class="text-xs text-gray-500 font-mono">{{ p.codigo }}</span>
+                                </td>
+                                <td class="px-4 py-3 text-right text-gray-600">{{ p.stock_minimo|floatformat:0 }}</td>
+                                <td class="px-4 py-3 text-right">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-800">
+                                        {{ p.stock_actual_val|floatformat:0 }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <a href="{% url 'inventario:editar_producto' p.id %}" class="text-indigo-600 hover:text-indigo-900 text-xs font-semibold" title="Ver Producto">
+                                        <i class="fa fa-external-link-alt"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-6 text-center text-gray-500 flex flex-col items-center justify-center h-full min-h-[150px]">
+                    <i class="fa fa-check-circle text-4xl text-emerald-400 mb-3"></i>
+                    <p class="font-medium text-gray-600">¡Todo en orden!</p>
+                    <p class="text-xs mt-1">Ningún producto está por debajo de su stock mínimo.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 3. LOTES POR VENCER -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
+            <div class="bg-gradient-to-r from-amber-500 to-orange-400 px-5 py-4 border-b">
+                <h3 class="text-lg font-bold text-white flex items-center">
+                    <i class="fa fa-calendar-times text-amber-100 mr-2 text-xl"></i> Lotes Próximos a Vencer
+                </h3>
+                <p class="text-amber-50 text-xs mt-1">Lotes con existencias que caducan en los próximos 30 días</p>
+            </div>
+            <div class="p-0">
+                {% if lotes_por_vencer %}
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Lote</th>
+                                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Producto</th>
+                                <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Stock</th>
+                                <th class="px-4 py-3 text-center font-medium text-gray-500 uppercase tracking-wider">Caducidad</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-100">
+                            {% for lb in lotes_por_vencer %}
+                            <tr class="hover:bg-amber-50/50 transition-colors">
+                                <td class="px-4 py-3 font-mono font-bold text-gray-700">{{ lb.lote.numero_lote }}</td>
+                                <td class="px-4 py-3 text-gray-800 font-medium truncate max-w-[150px]" title="{{ lb.lote.producto.descripcion }}">
+                                    {{ lb.lote.producto.descripcion }}
+                                </td>
+                                <td class="px-4 py-3 text-right text-gray-600 font-semibold">{{ lb.stock_actual|floatformat:0 }}</td>
+                                <td class="px-4 py-3 text-center">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-red-100 text-red-800 border border-red-200">
+                                        <i class="fa fa-clock mr-1"></i> {{ lb.lote.fecha_caducidad|date:"d/m/Y" }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-6 text-center text-gray-500 flex flex-col items-center justify-center h-full min-h-[150px]">
+                    <i class="fa fa-calendar-check text-4xl text-emerald-400 mb-3"></i>
+                    <p class="font-medium text-gray-600">Sin riesgo de caducidad cercana</p>
+                    <p class="text-xs mt-1">No hay lotes que caduquen en los próximos 30 días.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 4. STOCK MUERTO -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
+            <div class="bg-gradient-to-r from-slate-600 to-gray-500 px-5 py-4 border-b">
+                <h3 class="text-lg font-bold text-white flex items-center">
+                    <i class="fa fa-spider text-slate-200 mr-2 text-xl"></i> Stock Muerto
+                </h3>
+                <p class="text-slate-100 text-xs mt-1">Inmovilizado por más de 6 meses (Máx. 20 resultados)</p>
+            </div>
+            <div class="p-0">
+                {% if stock_muerto %}
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Código</th>
+                                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Producto</th>
+                                <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Estancado</th>
+                                <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider">Costo (aprox)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-100">
+                            {% for p in stock_muerto %}
+                            <tr class="hover:bg-slate-50 transition-colors">
+                                <td class="px-4 py-3 text-gray-500 font-mono">{{ p.codigo }}</td>
+                                <td class="px-4 py-3 font-medium text-gray-800">{{ p.descripcion }}</td>
+                                <td class="px-4 py-3 text-right font-semibold text-slate-700 bg-slate-50/50">{{ p.disponible }}</td>
+                                <td class="px-4 py-3 text-right text-gray-600">${% widthratio p.disponible 1 p.costo_actual|default:0 %}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-6 text-center text-gray-500 flex flex-col items-center justify-center h-full min-h-[150px]">
+                    <i class="fa fa-box-open text-4xl text-gray-300 mb-3"></i>
+                    <p class="font-medium text-gray-600">Inventario sano</p>
+                    <p class="text-xs mt-1">Todos los productos en bodega tienen rotación.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<style>
+    @media print {
+        body * { visibility: hidden; }
+        .container-fluid, .container-fluid * { visibility: visible; }
+        .container-fluid { position: absolute; left: 0; top: 0; width: 100%; }
+        button { display: none !important; }
+        .shadow-sm, .shadow-md { box-shadow: none !important; border: 1px solid #e5e7eb !important; }
+    }
+</style>
+{% endblock %}

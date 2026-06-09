@@ -35,6 +35,7 @@
                 {% include "inventario/comun/sidebar.html" %}
             </div>
             <main id="main-lock-container" class="flex-1 {% if plan_lock.is_locked %}plan-locked{% endif %}">
+            {% include "inventario/comun/mensajes_toast.html" %}
 			{% block content %}
 			{% endblock %}
 			</main>

@@ -1,0 +1,57 @@
+{% extends "inventario/comun/base.html" %}
+{% load static %}
+
+{% block title %}Historial de Compras a Proveedores{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 max-w-7xl mx-auto">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1 class="text-3xl font-extrabold text-gray-800 tracking-tight">Compras a Proveedores</h1>
+            <p class="text-sm text-gray-500 mt-1">Historial de todas las facturas de ingreso al inventario.</p>
+        </div>
+        <div>
+            <a href="{% url 'inventario:registrar_compra' %}" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md shadow-sm transition-colors text-sm font-semibold flex items-center">
+                <i class="fa fa-plus mr-2"></i> Registrar Nueva Compra
+            </a>
+        </div>
+    </div>
+
+    <div class="bg-white shadow-sm rounded-xl border border-gray-100 overflow-hidden">
+        {% if compras %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Comprobante</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Proveedor</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bodega Destino</th>
+                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Registro</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-100">
+                    {% for c in compras %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">{{ c.fecha_emision|date:"d/m/Y" }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-bold text-gray-700">{{ c.numero_comprobante }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800 font-medium">{{ c.proveedor.razon_social }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ c.bodega_destino.nombre }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-indigo-600 text-right">${{ c.total|floatformat:2 }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-400 text-center">{{ c.fecha_registro|date:"d/m/Y H:i" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-10 text-center text-gray-500">
+            <i class="fa fa-truck text-5xl text-gray-300 mb-4"></i>
+            <h3 class="text-lg font-medium text-gray-900 mb-1">Aún no hay compras registradas</h3>
+            <p>Comienza a ingresar facturas de tus proveedores para alimentar el inventario.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

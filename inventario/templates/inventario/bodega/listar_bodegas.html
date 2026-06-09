@@ -34,7 +34,7 @@
                     </div>
                     <div class="flex items-center space-x-3">
                         <a href="{% url 'inventario:crear_bodega' %}" 
-                           class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200 no-underline" 
+                           class="inline-flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold rounded-lg shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200 no-underline" 
                            style="text-decoration: none !important; color: white !important;">
                             <i class="fas fa-plus mr-2"></i>
                             <span style="color: white !important;">Nueva Bodega</span>
@@ -67,7 +67,7 @@
                                         <td class="px-3 py-2 whitespace-nowrap text-xs text-gray-500">{{ bodega.direccion|default:"-" }}</td>
                                         <td class="px-3 py-2 whitespace-nowrap text-center">
                                             {% if bodega.es_principal %}
-                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">Principal</span>
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Principal</span>
                                             {% else %}
                                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">Secundaria</span>
                                             {% endif %}
@@ -80,7 +80,7 @@
                                             {% endif %}
                                         </td>
                                         <td class="px-3 py-2 whitespace-nowrap text-xs font-medium">
-                                            <a href="{% url 'inventario:editar_bodega' bodega.id %}" class="text-blue-600 hover:text-blue-900 mr-3 text-decoration-none">
+                                            <a href="{% url 'inventario:editar_bodega' bodega.id %}" class="text-green-600 hover:text-green-900 mr-3 text-decoration-none">
                                                 <i class="fa fa-edit"></i> Editar
                                             </a>
                                         </td>

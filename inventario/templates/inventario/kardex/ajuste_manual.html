@@ -1,7 +1,7 @@
 {% extends "inventario/comun/base.html" %}
 {% block content %}
 <div class="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-2">
-    <div class="max-w-3xl mx-auto mt-4">
+    <div class="max-w-6xl mx-auto mt-4">
         
         <!-- Messages -->
         {% if messages %}
@@ -32,7 +32,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
                         <div>
                             <label class="block text-sm font-semibold text-gray-700 mb-2">Tipo de Ajuste *</label>
-                            <select name="tipo" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 text-sm bg-gray-50" required>
+                            <select name="tipo" class="w-full border-gray-300 rounded-md shadow-sm focus:border-green-500 focus:ring-green-500 text-sm bg-white py-2 px-3" required>
                                 <option value="INGRESO">Ingreso a Bodega (Suma stock)</option>
                                 <option value="EGRESO">Egreso de Bodega (Resta stock)</option>
                             </select>
@@ -40,7 +40,7 @@
                         
                         <div>
                             <label class="block text-sm font-semibold text-gray-700 mb-2">Bodega Afectada *</label>
-                            <select name="bodega_id" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 text-sm" required>
+                            <select name="bodega_id" class="w-full border-gray-300 rounded-md shadow-sm focus:border-green-500 focus:ring-green-500 text-sm py-2 px-3" required>
                                 {% for b in bodegas %}
                                     <option value="{{ b.id }}">{{ b.nombre }}</option>
                                 {% endfor %}
@@ -51,32 +51,47 @@
                     <div class="space-y-4 bg-gray-50 p-4 rounded-lg border border-gray-200">
                         <div>
                             <label class="block text-sm font-semibold text-gray-700 mb-1">Producto *</label>
-                            <select name="producto_id" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 text-sm select2-simple" required>
-                                <option value="">Busque un producto...</option>
+                            <select name="producto_id" class="w-full border-gray-300 rounded-md shadow-sm focus:border-green-500 focus:ring-green-500 text-sm select2-simple py-2 px-3" required>
+                                <option value="" data-maneja-lotes="false">Busque un producto...</option>
                                 {% for p in productos %}
-                                    <option value="{{ p.id }}">{{ p.codigo }} - {{ p.descripcion }}</option>
+                                    <option value="{{ p.id }}" data-maneja-lotes="{{ p.maneja_lotes|yesno:'true,false' }}">{{ p.codigo }} - {{ p.descripcion }}</option>
                                 {% endfor %}
                             </select>
+                        </div>
+                        
+                        <!-- Campos de Lote (ocultos por defecto) -->
+                        <div id="campos_lote" class="grid grid-cols-1 md:grid-cols-2 gap-4 hidden bg-purple-50 p-3 rounded-md border border-purple-100 mt-3">
+                            <div class="col-span-1 md:col-span-2">
+                                <p class="text-xs font-semibold text-purple-700 mb-2"><i class="fa fa-calendar-alt"></i> Este producto requiere información de Lote (Caducidad)</p>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Número de Lote <span class="text-red-500">*</span></label>
+                                <input type="text" id="numero_lote" name="numero_lote" class="w-full border-gray-300 rounded-md shadow-sm focus:border-green-500 focus:ring-green-500 text-sm py-2 px-3">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Fecha de Caducidad <span class="text-red-500">*</span></label>
+                                <input type="date" id="fecha_caducidad" name="fecha_caducidad" class="w-full border-gray-300 rounded-md shadow-sm focus:border-green-500 focus:ring-green-500 text-sm py-2 px-3">
+                            </div>
                         </div>
                         
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-sm font-semibold text-gray-700 mb-1">Cantidad *</label>
-                                <input type="number" step="0.01" name="cantidad" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 text-sm" required min="0.01">
+                                <input type="number" step="0.01" name="cantidad" class="w-full border-gray-300 rounded-md shadow-sm focus:border-green-500 focus:ring-green-500 text-sm py-2 px-3" required min="0.01">
                             </div>
                             
                             <div>
                                 <label class="block text-sm font-semibold text-gray-700 mb-1">Motivo / Detalle *</label>
-                                <input type="text" name="motivo" placeholder="Ej. Merma por producto dañado" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 text-sm" required>
+                                <input type="text" name="motivo" placeholder="Ej. Merma por producto dañado" class="w-full border-gray-300 rounded-md shadow-sm focus:border-green-500 focus:ring-green-500 text-sm py-2 px-3" required>
                             </div>
                         </div>
                     </div>
                     
                     <div class="mt-6 flex justify-end space-x-3 pt-4 border-t border-gray-200">
-                        <a href="{% url 'inventario:panel' %}" class="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 text-decoration-none">
+                        <a href="{% url 'inventario:panel' %}" class="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 no-underline hover:no-underline transition-colors" style="text-decoration: none !important;">
                             <i class="fas fa-times mr-1"></i> Cancelar
                         </a>
-                        <button type="submit" onclick="this.innerHTML='<i class=\'fa fa-spinner fa-spin mr-1\'></i> Procesando...'" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700">
+                        <button type="submit" onclick="this.innerHTML='<i class=\'fa fa-spinner fa-spin mr-1\'></i> Procesando...'" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 transition-colors">
                             <i class="fas fa-save mr-1"></i> Confirmar Ajuste
                         </button>
                     </div>
@@ -85,4 +100,49 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const selectProducto = document.querySelector('select[name="producto_id"]');
+        const selectTipo = document.querySelector('select[name="tipo"]');
+        const divCamposLote = document.getElementById('campos_lote');
+        const inputLote = document.getElementById('numero_lote');
+        const inputCaducidad = document.getElementById('fecha_caducidad');
+
+        function toggleLoteFields() {
+            if (!selectProducto || selectProducto.selectedIndex === -1) return;
+            
+            const option = selectProducto.options[selectProducto.selectedIndex];
+            const manejaLotes = option.getAttribute('data-maneja-lotes') === 'true';
+            const tipo = selectTipo.value;
+
+            // Mostrar campos si el producto maneja lotes Y es un ingreso
+            // Para egresos, el sistema debe descontar automáticamente usando FEFO, así que no pedimos el lote al usuario
+            if (manejaLotes && tipo === 'INGRESO') {
+                divCamposLote.classList.remove('hidden');
+                inputLote.setAttribute('required', 'required');
+                inputCaducidad.setAttribute('required', 'required');
+            } else {
+                divCamposLote.classList.add('hidden');
+                inputLote.removeAttribute('required');
+                inputCaducidad.removeAttribute('required');
+                // Si es un egreso de un producto que maneja lotes, el backend hará FEFO
+            }
+        }
+
+        if (selectProducto) {
+            // Si usan select2, hay que escuchar el evento de JQuery también
+            $(selectProducto).on('change', toggleLoteFields);
+            selectProducto.addEventListener('change', toggleLoteFields);
+        }
+        if (selectTipo) {
+            selectTipo.addEventListener('change', toggleLoteFields);
+        }
+        
+        // Inicializar
+        toggleLoteFields();
+    });
+</script>
 {% endblock %}

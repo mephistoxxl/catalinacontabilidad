@@ -1,0 +1,133 @@
+{% extends "inventario/comun/base.html" %}
+{% load static %}
+
+{% block title %}Gestionar Atributos y Variaciones{% endblock %}
+
+{% block content %}
+<div class="p-4 md:p-6 max-w-7xl mx-auto">
+    <div class="flex justify-between items-center mb-4">
+        <div>
+            <h1 class="text-xl font-bold text-gray-800 tracking-tight">Atributos y Variaciones</h1>
+            <p class="text-xs text-gray-500 mt-1">Crea características como "Color" o "Talla" y define sus valores posibles.</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        
+        <!-- Crear Atributo Padre -->
+        <div class="md:col-span-1">
+            <div class="bg-white rounded-lg shadow border border-gray-200 p-4 sticky top-4">
+                <h3 class="text-sm font-bold text-gray-800 border-b border-gray-200 pb-2 mb-4">1. Nuevo Atributo</h3>
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="crear_atributo">
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Nombre (Ej. Talla)</label>
+                            <input type="text" name="nombre" required placeholder="Ej. Talla, Color, Memoria" class="w-full border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm text-gray-800 p-2 border transition-colors">
+                        </div>
+                        <button type="submit" class="w-full inline-flex items-center justify-center px-4 py-2 bg-gray-800 text-white text-sm font-medium rounded-lg hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-600 focus:ring-offset-2 transition-all duration-200 shadow-sm">
+                            <i class="fa fa-plus mr-2"></i> Crear Atributo
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Lista de Atributos y sus Valores -->
+        <div class="md:col-span-3 space-y-3">
+            {% for attr in atributos %}
+            <div class="bg-white rounded-lg shadow border border-gray-200 overflow-hidden">
+                <div class="bg-gray-50 px-5 py-3 border-b border-gray-200 flex justify-between items-center">
+                    <h3 class="text-sm font-bold text-gray-800">
+                        <i class="fa fa-sliders-h text-gray-500 mr-2"></i>{{ attr.nombre }}
+                    </h3>
+                    <form method="POST" onsubmit="return confirm('¿Eliminar el atributo entero y todos sus valores?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="accion" value="eliminar_atributo">
+                        <input type="hidden" name="atributo_id" value="{{ attr.id }}">
+                        <button type="submit" class="text-red-500 hover:text-red-700 text-sm font-medium">
+                            <i class="fa fa-trash"></i> Eliminar Atributo
+                        </button>
+                    </form>
+                </div>
+                
+                <div class="p-3">
+                    <!-- Configurar Valores -->
+                    <form method="POST" class="flex gap-2 mb-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="accion" value="crear_valor">
+                        <input type="hidden" name="atributo_id" value="{{ attr.id }}">
+                        
+                        <input type="text" name="valor" required placeholder="Añadir valor (Ej. Rojo, XL, 64GB)" class="flex-1 border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm text-gray-800 p-2 border transition-colors">
+                        <button type="submit" class="inline-flex items-center justify-center px-4 py-2 bg-gray-800 text-white text-sm font-medium rounded-lg hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-600 focus:ring-offset-2 transition-all duration-200 shadow-sm">
+                            Añadir Valor
+                        </button>
+                    </form>
+
+                    <!-- Lista de Etiquetas (Valores) -->
+                    <div class="flex flex-wrap gap-2">
+                        {% for val in attr.valores.all %}
+                        <span class="inline-flex items-center px-3 py-1 rounded-md text-xs font-medium bg-gray-100 text-gray-800 border border-gray-200">
+                            {{ val.valor }}
+                            <form method="POST" class="ml-2 inline" onsubmit="return confirm('¿Eliminar este valor?');">
+                                {% csrf_token %}
+                                <input type="hidden" name="accion" value="eliminar_valor">
+                                <input type="hidden" name="valor_id" value="{{ val.id }}">
+                                <button type="submit" class="text-gray-400 hover:text-red-600 focus:outline-none">
+                                    <i class="fa fa-times"></i>
+                                </button>
+                            </form>
+                        </span>
+                        {% empty %}
+                        <p class="text-sm text-gray-400">No hay valores configurados. Añade uno arriba.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="bg-white rounded-lg shadow border border-gray-200 p-10 text-center text-gray-500">
+                <i class="fa fa-sliders-h text-4xl text-gray-300 mb-3"></i>
+                <h3 class="text-sm font-bold text-gray-800 mb-1">Crea tu primer atributo</h3>
+                <p class="text-xs">Por ejemplo: Color, Tamaño, Memoria, Sabor, etc.</p>
+            </div>
+            {% endfor %}
+
+            <!-- Paginación -->
+            {% if atributos.has_other_pages %}
+            <div class="flex justify-center mt-6">
+                <nav class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+                    {% if atributos.has_previous %}
+                    <a href="?page={{ atributos.previous_page_number }}" class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 no-underline hover:no-underline transition-colors" style="text-decoration: none !important;">
+                        <span class="sr-only">Anterior</span>
+                        <i class="fa fa-chevron-left"></i>
+                    </a>
+                    {% endif %}
+
+                    {% for i in atributos.paginator.page_range %}
+                        {% if atributos.number == i %}
+                        <span class="relative inline-flex items-center px-4 py-2 border border-green-500 bg-green-50 text-sm font-bold text-green-600 no-underline">
+                            {{ i }}
+                        </span>
+                        {% else %}
+                        <a href="?page={{ i }}" class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-green-600 no-underline hover:no-underline transition-colors" style="text-decoration: none !important;">
+                            {{ i }}
+                        </a>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if atributos.has_next %}
+                    <a href="?page={{ atributos.next_page_number }}" class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 no-underline hover:no-underline transition-colors" style="text-decoration: none !important;">
+                        <span class="sr-only">Siguiente</span>
+                        <i class="fa fa-chevron-right"></i>
+                    </a>
+                    {% endif %}
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+
+    </div>
+</div>
+{% endblock %}

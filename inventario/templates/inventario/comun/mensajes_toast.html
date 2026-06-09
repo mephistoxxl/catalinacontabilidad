@@ -1,0 +1,30 @@
+{% if messages %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 4000,
+            timerProgressBar: true,
+            didOpen: (toast) => {
+                toast.addEventListener('mouseenter', Swal.stopTimer)
+                toast.addEventListener('mouseleave', Swal.resumeTimer)
+            }
+        });
+
+        {% for message in messages %}
+            {% if message.tags == 'success' %}
+                Toast.fire({ icon: 'success', title: '{{ message|escapejs }}' });
+            {% elif message.tags == 'error' %}
+                Toast.fire({ icon: 'error', title: '{{ message|escapejs }}' });
+            {% elif message.tags == 'warning' %}
+                Toast.fire({ icon: 'warning', title: '{{ message|escapejs }}' });
+            {% else %}
+                Toast.fire({ icon: 'info', title: '{{ message|escapejs }}' });
+            {% endif %}
+        {% endfor %}
+    });
+</script>
+{% endif %}
