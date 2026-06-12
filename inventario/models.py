@@ -602,7 +602,8 @@ class Producto(models.Model):
     categoria = models.CharField(max_length=20, choices=decisiones)
     categoria_real = models.ForeignKey('CategoriaProducto', on_delete=models.SET_NULL, null=True, blank=True, help_text='Categoría real del producto')
     iva = models.CharField(max_length=10, choices=tiposIVA)
-    costo_actual = models.DecimalField(max_digits=9, decimal_places=2, blank=True, null=True, default=0)
+    costo_actual = models.DecimalField(max_digits=12, decimal_places=4, blank=True, null=True, default=0)
+    costo_ultima_compra = models.DecimalField(max_digits=12, decimal_places=4, blank=True, null=True, default=0, help_text='Costo registrado en la última factura de compra')
     imagen = models.ImageField(
         upload_to='productos/',
         null=True,

@@ -2516,6 +2516,34 @@ class AgregarProducto(LoginRequiredMixin, View):
                 
                 print(f"✅ Producto guardado exitosamente: {prod.codigo} - {prod.descripcion}")
 
+                # ✅ GENERAR INVENTARIO INICIAL SI TIENE STOCK
+                if prod.tiene_inventario and prod.disponible and prod.disponible > 0:
+                    from .models import MovimientoInventario, DetalleMovimiento, Bodega
+                    from django.utils import timezone
+                    
+                    primera_bodega = Bodega.objects.filter(empresa_id=empresa_id, activa=True).first()
+                    if not primera_bodega:
+                        primera_bodega = Bodega.objects.filter(empresa_id=empresa_id).first()
+                        
+                    mov = MovimientoInventario.objects.create(
+                        empresa_id=empresa_id,
+                        fecha=timezone.now(),
+                        tipo='INGRESO',
+                        motivo='INICIAL',
+                        usuario=request.user,
+                        bodega_destino=primera_bodega,
+                        observacion='Inventario Inicial registrado al crear el producto.',
+                        referencia='Inventario Inicial'
+                    )
+                    DetalleMovimiento.objects.create(
+                        empresa_id=empresa_id,
+                        movimiento=mov,
+                        producto=prod,
+                        cantidad=prod.disponible,
+                        costo_unitario=prod.costo_actual or 0,
+                        saldo_posterior=prod.disponible
+                    )
+
                 form = ProductoFormulario()
                 messages.success(request, '✓ Producto agregado exitosamente')
                 request.session['productoProcesado'] = 'agregado'
@@ -11494,6 +11522,7 @@ class VisorKardex(LoginRequiredMixin, View):
         bodega_id = request.GET.get('bodega_id')
         fecha_inicio = request.GET.get('fecha_inicio')
         fecha_fin = request.GET.get('fecha_fin')
+        tipo_mov = request.GET.get('tipo_mov')
         
         movimientos = DetalleMovimiento.objects.filter(movimiento__empresa_id=empresa_id).select_related('movimiento', 'producto', 'movimiento__bodega_origen', 'movimiento__bodega_destino')
         
@@ -11507,19 +11536,180 @@ class VisorKardex(LoginRequiredMixin, View):
             movimientos = movimientos.filter(movimiento__fecha__date__gte=fecha_inicio)
         if fecha_fin:
             movimientos = movimientos.filter(movimiento__fecha__date__lte=fecha_fin)
+        if tipo_mov:
+            movimientos = movimientos.filter(movimiento__tipo=tipo_mov)
             
+        if request.GET.get('export') == 'excel_masivo_calc':
+            from django.http import JsonResponse
+            movs_masivo = DetalleMovimiento.objects.filter(movimiento__empresa_id=empresa_id)
+            if request.GET.get('fecha_inicio_masivo'):
+                movs_masivo = movs_masivo.filter(movimiento__fecha__date__gte=request.GET.get('fecha_inicio_masivo'))
+            if request.GET.get('fecha_fin_masivo'):
+                movs_masivo = movs_masivo.filter(movimiento__fecha__date__lte=request.GET.get('fecha_fin_masivo'))
+                
+            total_mov = movs_masivo.count()
+            total_prod = movs_masivo.values('producto_id').distinct().count()
+            return JsonResponse({'total_movimientos': total_mov, 'total_productos': total_prod})
+            
+        if request.GET.get('export') == 'excel_masivo':
+            movs_masivo = DetalleMovimiento.objects.filter(movimiento__empresa_id=empresa_id).select_related('movimiento', 'producto', 'movimiento__bodega_origen', 'movimiento__bodega_destino')
+            if request.GET.get('fecha_inicio_masivo'):
+                movs_masivo = movs_masivo.filter(movimiento__fecha__date__gte=request.GET.get('fecha_inicio_masivo'))
+            if request.GET.get('fecha_fin_masivo'):
+                movs_masivo = movs_masivo.filter(movimiento__fecha__date__lte=request.GET.get('fecha_fin_masivo'))
+                
+            movs_masivo = movs_masivo.order_by('producto__descripcion', 'movimiento__fecha', 'id')
+            
+            from openpyxl import Workbook
+            from openpyxl.styles import Font, PatternFill
+            wb = Workbook()
+            ws = wb.active
+            ws.title = "Kardex Masivo"
+            
+            headers = ['Producto', 'Fecha', 'Referencia', 'Entradas Cant', 'Entradas C.U.', 'Entradas Costo', 'Salidas Cant', 'Salidas C.U.', 'Salidas Costo', 'Saldos Cant', 'Saldos C.U.', 'Saldos Costo', 'Almacen']
+            ws.append(headers)
+            
+            for cell in ws[1]:
+                cell.font = Font(bold=True)
+                cell.fill = PatternFill("solid", fgColor="DDDDDD")
+                
+            last_product = None
+            for det in movs_masivo:
+                if last_product and last_product != det.producto.descripcion:
+                    ws.append([''] * 13)
+                    for c in range(1, 14):
+                        ws.cell(row=ws.max_row, column=c).fill = PatternFill("solid", fgColor="EEEEEE")
+                        
+                last_product = det.producto.descripcion
+                
+                fecha_str = det.movimiento.fecha.strftime("%d/%m/%Y")
+                ref = f"{det.movimiento.get_motivo_display()} - {det.movimiento.referencia or ''}"
+                
+                ecant = ecu = ecost = ''
+                scant = scu = scost = ''
+                
+                if det.movimiento.tipo == 'INGRESO' or det.movimiento.tipo == 'TRANSFERENCIA':
+                    ecant = round(det.cantidad, 4)
+                    ecu = round(det.costo_unitario or 0, 6)
+                    ecost = round(det.cantidad * (det.costo_unitario or Decimal('0')), 2)
+                elif det.movimiento.tipo == 'EGRESO':
+                    scant = round(det.cantidad, 4)
+                    scu = round(det.costo_unitario or 0, 6)
+                    scost = round(det.cantidad * (det.costo_unitario or Decimal('0')), 2)
+                    
+                sald_cant = round(det.saldo_posterior, 4)
+                sald_cu = round(det.costo_unitario or 0, 6)
+                sald_cost = round(det.saldo_posterior * (det.costo_unitario or Decimal('0')), 2)
+                
+                almacen = ''
+                if det.movimiento.tipo == 'INGRESO':
+                    almacen = det.movimiento.bodega_destino.nombre if det.movimiento.bodega_destino else ''
+                elif det.movimiento.tipo == 'EGRESO':
+                    almacen = det.movimiento.bodega_origen.nombre if det.movimiento.bodega_origen else ''
+                else:
+                    almacen = "Tr. a " + (det.movimiento.bodega_destino.nombre if det.movimiento.bodega_destino else '')
+                    
+                ws.append([det.producto.descripcion, fecha_str, ref, ecant, ecu, ecost, scant, scu, scost, sald_cant, sald_cu, sald_cost, almacen])
+                
+            resp = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            resp['Content-Disposition'] = 'attachment; filename="kardex_masivo.xlsx"'
+            wb.save(resp)
+            return resp
+
         movimientos = movimientos.order_by('-movimiento__fecha', '-id')[:500]
         productos = Producto.objects.filter(empresa_id=empresa_id, tiene_inventario=True)
         bodegas = Bodega.objects.filter(empresa_id=empresa_id)
         
+        # Calcular totales para la vista
+        total_entradas_cant = Decimal('0')
+        total_entradas_costo = Decimal('0')
+        total_salidas_cant = Decimal('0')
+        total_salidas_costo = Decimal('0')
+        
+        for det in movimientos:
+            if det.movimiento.tipo == 'INGRESO':
+                total_entradas_cant += det.cantidad
+                total_entradas_costo += (det.cantidad * (det.costo_unitario or Decimal('0')))
+            elif det.movimiento.tipo == 'EGRESO':
+                total_salidas_cant += det.cantidad
+                total_salidas_costo += (det.cantidad * (det.costo_unitario or Decimal('0')))
+
+        producto_seleccionado = None
+        if producto_id:
+            try:
+                producto_seleccionado = Producto.objects.get(id=producto_id, empresa_id=empresa_id)
+            except Producto.DoesNotExist:
+                pass
+                
+        if request.GET.get('export') == 'excel':
+            from openpyxl import Workbook
+            from openpyxl.styles import Font, PatternFill
+            wb = Workbook()
+            ws = wb.active
+            ws.title = "Kardex"
+            
+            headers = ['Fecha', 'Referencia', 'Producto', 'Entradas Cant', 'Entradas C.U.', 'Entradas Costo', 'Salidas Cant', 'Salidas C.U.', 'Salidas Costo', 'Saldos Cant', 'Saldos C.U.', 'Saldos Costo', 'Almacen']
+            ws.append(headers)
+            
+            for cell in ws[1]:
+                cell.font = Font(bold=True)
+                cell.fill = PatternFill("solid", fgColor="DDDDDD")
+                
+            for det in movimientos:
+                fecha_str = det.movimiento.fecha.strftime("%d/%m/%Y")
+                ref = f"{det.movimiento.get_motivo_display()} - {det.movimiento.referencia or ''}"
+                
+                ecant = ecu = ecost = ''
+                scant = scu = scost = ''
+                
+                if det.movimiento.tipo == 'INGRESO' or (det.movimiento.tipo == 'TRANSFERENCIA' and (not bodega_id or str(det.movimiento.bodega_destino_id) == str(bodega_id))):
+                    ecant = round(det.cantidad, 4)
+                    ecu = round(det.costo_unitario or 0, 6)
+                    ecost = round(det.cantidad * (det.costo_unitario or Decimal('0')), 2)
+                elif det.movimiento.tipo == 'EGRESO' or (det.movimiento.tipo == 'TRANSFERENCIA' and str(det.movimiento.bodega_origen_id) == str(bodega_id)):
+                    scant = round(det.cantidad, 4)
+                    scu = round(det.costo_unitario or 0, 6)
+                    scost = round(det.cantidad * (det.costo_unitario or Decimal('0')), 2)
+                    
+                sald_cant = round(det.saldo_posterior, 4)
+                sald_cu = round(det.costo_unitario or 0, 6)
+                sald_cost = round(det.saldo_posterior * (det.costo_unitario or Decimal('0')), 2)
+                
+                almacen = ''
+                if det.movimiento.tipo == 'INGRESO':
+                    almacen = det.movimiento.bodega_destino.nombre if det.movimiento.bodega_destino else ''
+                elif det.movimiento.tipo == 'EGRESO':
+                    almacen = det.movimiento.bodega_origen.nombre if det.movimiento.bodega_origen else ''
+                else:
+                    almacen = "Tr. a " + (det.movimiento.bodega_destino.nombre if det.movimiento.bodega_destino else '')
+                    
+                ws.append([fecha_str, ref, det.producto.descripcion, ecant, ecu, ecost, scant, scu, scost, sald_cant, sald_cu, sald_cost, almacen])
+                
+            ws.append([])
+            ws.append(['', '', 'Totales:', total_entradas_cant, '', total_entradas_costo, total_salidas_cant, '', total_salidas_costo])
+            
+            for i in [3, 4, 6, 7, 9]:
+                ws.cell(row=ws.max_row, column=i).font = Font(bold=True)
+                
+            resp = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            resp['Content-Disposition'] = 'attachment; filename="kardex.xlsx"'
+            wb.save(resp)
+            return resp
+                
         contexto = complementarContexto({
             'movimientos': movimientos,
             'productos': productos,
             'bodegas': bodegas,
+            'producto_seleccionado': producto_seleccionado,
             'producto_id': int(producto_id) if producto_id else '',
             'bodega_id': int(bodega_id) if bodega_id else '',
             'fecha_inicio': fecha_inicio or '',
-            'fecha_fin': fecha_fin or ''
+            'fecha_fin': fecha_fin or '',
+            'tipo_mov': tipo_mov or '',
+            'total_entradas_cant': total_entradas_cant,
+            'total_entradas_costo': total_entradas_costo,
+            'total_salidas_cant': total_salidas_cant,
+            'total_salidas_costo': total_salidas_costo,
         }, request.user)
         
         return render(request, 'inventario/kardex/visor_kardex.html', contexto)
@@ -11947,6 +12137,7 @@ class RegistrarFacturaCompraView(LoginRequiredMixin, View):
                 )
                 
                 subtotal_general = Decimal('0')
+                total_iva_general = Decimal('0')
                 
                 movimiento_ingreso = MovimientoInventario.objects.create(
                     empresa_id=empresa_id,
@@ -11963,6 +12154,10 @@ class RegistrarFacturaCompraView(LoginRequiredMixin, View):
                     cantidad = Decimal(cantidades[idx])
                     costo_unit = Decimal(costos[idx])
                     subtotal_linea = cantidad * costo_unit
+                    
+                    # Cálculo de IVA
+                    iva_linea = producto.calcular_iva_valor(subtotal_linea)
+                    total_iva_general += iva_linea
                     
                     lote_num = lotes[idx].strip() if idx < len(lotes) and lotes[idx].strip() else None
                     caduc_str = caducidades[idx].strip() if idx < len(caducidades) and caducidades[idx].strip() else None
@@ -11986,12 +12181,21 @@ class RegistrarFacturaCompraView(LoginRequiredMixin, View):
                         prod_bod.stock_actual += cantidad
                         prod_bod.save()
                         
-                        # Actualizar el costo del producto al nuevo costo de compra (costo de reposición)
-                        producto.costo_actual = costo_unit
+                        # Cálculo de Costo Promedio Ponderado
+                        stock_anterior = Decimal(str(producto.disponible or 0))
+                        costo_anterior = Decimal(str(producto.costo_actual or 0))
+                        valor_actual = stock_anterior * costo_anterior
+                        valor_nuevo = cantidad * costo_unit
+                        nuevo_stock = stock_anterior + cantidad
                         
-                        if producto.disponible is None:
-                            producto.disponible = 0
-                        producto.disponible += cantidad
+                        if nuevo_stock > 0:
+                            nuevo_costo_promedio = (valor_actual + valor_nuevo) / nuevo_stock
+                        else:
+                            nuevo_costo_promedio = costo_unit
+                            
+                        producto.costo_actual = nuevo_costo_promedio
+                        producto.costo_ultima_compra = costo_unit
+                        producto.disponible = int(nuevo_stock)
                         producto.save()
                         
                         lote_obj = None
@@ -12024,7 +12228,8 @@ class RegistrarFacturaCompraView(LoginRequiredMixin, View):
                 
                 # Actualizar totales
                 factura.subtotal = subtotal_general
-                factura.total = subtotal_general
+                factura.total_iva = total_iva_general
+                factura.total = subtotal_general + total_iva_general
                 factura.save()
                 
                 messages.success(request, f'Factura de compra {numero_comprobante} registrada exitosamente.')

@@ -144,6 +144,9 @@ class ProductoFormulario(forms.ModelForm):
         if self.instance.pk:
             # El formulario se utiliza para editar un producto existente
             self.calcular_precios_con_iva(self.instance.precio, self.instance.precio2, self.instance.iva)
+            if self.instance.stock_minimo is not None:
+                sm = self.instance.stock_minimo
+                self.initial['stock_minimo'] = sm.to_integral() if sm == sm.to_integral() else sm.normalize()
         else:
             # El formulario es nuevo
             self.fields['precio_iva1'].initial = 0
