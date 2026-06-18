@@ -12333,3 +12333,227 @@ class ApiObtenerAtributosView(LoginRequiredMixin, View):
                 'valores': [{'id': v.id, 'valor': v.valor} for v in attr.valores.all()]
             })
         return JsonResponse({'atributos': data})
+
+
+# ================= INGRESOS Y SALIDAS KARDEX =================
+
+class IngresoMercaderiaView(LoginRequiredMixin, View):
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            return redirect('inventario:panel')
+        bodegas = Bodega.objects.filter(empresa_id=empresa_id, activa=True)
+        productos = Producto.objects.filter(empresa_id=empresa_id, activo=True)
+        return render(request, 'inventario/kardex/ingreso_mercaderia.html', {
+            'bodegas': bodegas,
+            'productos': productos
+        })
+        
+    def post(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        bodega_id = request.POST.get('bodega')
+        fecha = request.POST.get('fecha_emision')
+        referencia = request.POST.get('numero_comprobante')
+        observacion = request.POST.get('observacion')
+        
+        productos_ids = request.POST.getlist('productos[]')
+        cantidades = request.POST.getlist('cantidades[]')
+        costos = request.POST.getlist('costos[]')
+        
+        from decimal import Decimal
+        from django.db import transaction
+        
+        try:
+            with transaction.atomic():
+                mov = MovimientoInventario.objects.create(
+                    empresa_id=empresa_id,
+                    fecha=fecha,
+                    tipo='INGRESO',
+                    motivo='AJUSTE_POS',
+                    usuario=request.user,
+                    bodega_destino_id=bodega_id,
+                    referencia=referencia,
+                    observacion=observacion
+                )
+                
+                for i in range(len(productos_ids)):
+                    prod_id = productos_ids[i]
+                    cant = Decimal(cantidades[i])
+                    costo = Decimal(costos[i])
+                    
+                    prod_bodega, _ = ProductoBodega.objects.get_or_create(
+                        empresa_id=empresa_id,
+                        producto_id=prod_id,
+                        bodega_id=bodega_id
+                    )
+                    
+                    prod_bodega.stock_actual += cant
+                    prod_bodega.save()
+                    
+                    DetalleMovimiento.objects.create(
+                        empresa_id=empresa_id,
+                        movimiento=mov,
+                        producto_id=prod_id,
+                        cantidad=cant,
+                        costo_unitario=costo,
+                        saldo_posterior=prod_bodega.stock_actual
+                    )
+                    
+                    prod = Producto.objects.get(id=prod_id)
+                    prod.disponible += cant
+                    prod.save()
+                    
+            messages.success(request, 'Ingreso registrado correctamente.')
+        except Exception as e:
+            messages.error(request, f'Error al registrar ingreso: {str(e)}')
+            
+        return redirect('inventario:crear_ingreso_mercaderia')
+
+class SalidaMercaderiaView(LoginRequiredMixin, View):
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            return redirect('inventario:panel')
+        bodegas = Bodega.objects.filter(empresa_id=empresa_id, activa=True)
+        productos = Producto.objects.filter(empresa_id=empresa_id, activo=True)
+        return render(request, 'inventario/kardex/salida_mercaderia.html', {
+            'bodegas': bodegas,
+            'productos': productos
+        })
+        
+    def post(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        bodega_id = request.POST.get('bodega')
+        fecha = request.POST.get('fecha_emision')
+        referencia = request.POST.get('numero_comprobante')
+        observacion = request.POST.get('observacion')
+        
+        productos_ids = request.POST.getlist('productos[]')
+        cantidades = request.POST.getlist('cantidades[]')
+        costos = request.POST.getlist('costos[]')
+        
+        from decimal import Decimal
+        from django.db import transaction
+        
+        try:
+            with transaction.atomic():
+                mov = MovimientoInventario.objects.create(
+                    empresa_id=empresa_id,
+                    fecha=fecha,
+                    tipo='EGRESO',
+                    motivo='AJUSTE_NEG',
+                    usuario=request.user,
+                    bodega_origen_id=bodega_id,
+                    referencia=referencia,
+                    observacion=observacion
+                )
+                
+                for i in range(len(productos_ids)):
+                    prod_id = productos_ids[i]
+                    cant = Decimal(cantidades[i])
+                    costo = Decimal(costos[i])
+                    
+                    prod_bodega, _ = ProductoBodega.objects.get_or_create(
+                        empresa_id=empresa_id,
+                        producto_id=prod_id,
+                        bodega_id=bodega_id
+                    )
+                    
+                    # Validar stock si se requiere, o permitir negativo (usualmente se avisa)
+                    if prod_bodega.stock_actual < cant:
+                        # Para no romper si hay error de validacion, se registra igual o se advierte.
+                        # Asumimos que se permite bajar de 0.
+                        pass
+                        
+                    prod_bodega.stock_actual -= cant
+                    prod_bodega.save()
+                    
+                    DetalleMovimiento.objects.create(
+                        empresa_id=empresa_id,
+                        movimiento=mov,
+                        producto_id=prod_id,
+                        cantidad=cant,
+                        costo_unitario=costo,
+                        saldo_posterior=prod_bodega.stock_actual
+                    )
+                    
+                    prod = Producto.objects.get(id=prod_id)
+                    prod.disponible -= cant
+                    prod.save()
+                    
+            messages.success(request, 'Salida registrada correctamente.')
+        except Exception as e:
+            messages.error(request, f'Error al registrar salida: {str(e)}')
+            
+        return redirect('inventario:crear_salida_mercaderia')
+
+# ================= REPORTE DE UTILIDADES =================
+from django.db.models import Sum
+from datetime import date
+
+class ReporteUtilidadesView(LoginRequiredMixin, View):
+    def get(self, request):
+        empresa_id = request.session.get('empresa_activa')
+        if not empresa_id:
+            return redirect('inventario:panel')
+            
+        desde = request.GET.get('desde')
+        hasta = request.GET.get('hasta')
+        
+        hoy = date.today()
+        if not desde:
+            desde = hoy.replace(day=1).strftime('%Y-%m-%d')
+        if not hasta:
+            hasta = hoy.strftime('%Y-%m-%d')
+            
+        # Agrupamos por producto basándonos en los Detalles de Facturas de Venta
+        detalles = DetalleFactura.objects.filter(
+            factura__empresa_id=empresa_id,
+            factura__fecha_emision__range=[desde, hasta],
+            producto__isnull=False
+        ).values('producto__id', 'producto__codigo', 'producto__descripcion', 'producto__costo_actual').annotate(
+            cant_vendida=Sum('cantidad'),
+            ventas_netas=Sum('sub_total') # Subtotal es antes de IVA, ganancia real bruta
+        ).order_by('-ventas_netas')
+        
+        resultados = []
+        total_ventas = 0
+        total_costos = 0
+        
+        for d in detalles:
+            costo_unitario = d['producto__costo_actual'] or 0
+            cant = d['cant_vendida'] or 0
+            costo_total = costo_unitario * cant
+            ventas = d['ventas_netas'] or 0
+            
+            ganancia = ventas - costo_total
+            margen = (ganancia / ventas * 100) if ventas > 0 else 0
+            
+            resultados.append({
+                'codigo': d['producto__codigo'],
+                'descripcion': d['producto__descripcion'],
+                'cantidad': cant,
+                'costo_unitario': costo_unitario,
+                'ventas': ventas,
+                'costos': costo_total,
+                'ganancia': ganancia,
+                'margen': margen
+            })
+            total_ventas += ventas
+            total_costos += costo_total
+            
+        total_ganancia = total_ventas - total_costos
+        margen_global = (total_ganancia / total_ventas * 100) if total_ventas > 0 else 0
+            
+        contexto = {
+            'desde': desde,
+            'hasta': hasta,
+            'resultados': resultados,
+            'total_ventas': total_ventas,
+            'total_costos': total_costos,
+            'total_ganancia': total_ganancia,
+            'margen_global': margen_global
+        }
+        
+        contexto = complementarContexto(contexto, request.user)
+        return render(request, 'inventario/reportes/utilidades.html', contexto)

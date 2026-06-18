@@ -79,22 +79,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 500);
     }
 
-    // Add tooltip showing the last selected company
-    const lastSelectedText = localStorage.getItem('lastSelectedEmpresaText');
-    if (lastSelectedText) {
-        const tooltip = document.createElement('div');
-        tooltip.className = 'text-xs text-gray-500 mt-1 italic';
-        tooltip.innerHTML = `<i class="fas fa-info-circle mr-1"></i>Última empresa: ${lastSelectedText}`;
-        tooltip.style.opacity = '0';
-        tooltip.style.transition = 'opacity 0.3s ease';
-        
-        const empresaWrapper = empresaSelect.parentElement;
-        empresaWrapper.appendChild(tooltip);
-        
-        setTimeout(() => {
-            tooltip.style.opacity = '1';
-        }, 300);
-    }
+    // (Tooltip de última empresa removido por petición del usuario)
 
     // Add keyboard shortcuts
     document.addEventListener('keydown', function(e) {

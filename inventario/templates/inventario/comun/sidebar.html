@@ -167,15 +167,27 @@
                             </a>
                         </li>
                         <li class="w-full">
-                            <a href="{% url 'inventario:transferir_mercaderia' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
-                                <i class="fa fa-exchange mr-3 w-4 text-gray-600"></i>
-                                Transferencias
+                            <a href="{% url 'inventario:ajuste_inventario' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
+                                <i class="fa fa-book mr-3 w-4 text-yellow-500"></i>
+                                Toma Física
                             </a>
                         </li>
                         <li class="w-full">
-                            <a href="{% url 'inventario:ajuste_inventario' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
-                                <i class="fa fa-sliders-h mr-3 w-4 text-gray-600"></i>
-                                Ajustes de Inv.
+                            <a href="{% url 'inventario:crear_ingreso_mercaderia' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
+                                <i class="fa fa-plus-circle mr-3 w-4 text-emerald-500"></i>
+                                Ingresos
+                            </a>
+                        </li>
+                        <li class="w-full">
+                            <a href="{% url 'inventario:crear_salida_mercaderia' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
+                                <i class="fa fa-minus-circle mr-3 w-4 text-red-500"></i>
+                                Salidas
+                            </a>
+                        </li>
+                        <li class="w-full">
+                            <a href="{% url 'inventario:transferir_mercaderia' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
+                                <i class="fa fa-list mr-3 w-4 text-gray-500"></i>
+                                Aprobar Transferencias
                             </a>
                         </li>
                         <li class="w-full">
@@ -188,6 +200,12 @@
                             <a href="{% url 'inventario:reportes_inventario' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
                                 <i class="fa fa-chart-line mr-3 w-4 text-emerald-600"></i>
                                 Reportes Analíticos
+                            </a>
+                        </li>
+                        <li class="w-full">
+                            <a href="{% url 'inventario:reportes_utilidades' %}" class="flex items-center w-full px-4 py-3 text-sm hover:bg-gray-100 transition-colors no-underline text-black bg-white">
+                                <i class="fa fa-dollar-sign mr-3 w-4 text-emerald-600"></i>
+                                Utilidades y Ganancias
                             </a>
                         </li>
                     </ul>

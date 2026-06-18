@@ -259,11 +259,15 @@ urlpatterns = [
     path('bodegas/editar/<int:pk>/', views.EditarBodega.as_view(), name='editar_bodega'),
     
     # Kardex y Transferencias
+    path('kardex/ingresos/crear', views.IngresoMercaderiaView.as_view(), name='crear_ingreso_mercaderia'),
+    path('kardex/salidas/crear', views.SalidaMercaderiaView.as_view(), name='crear_salida_mercaderia'),
     path('kardex/', views.VisorKardex.as_view(), name='visor_kardex'),
     path('transferir-mercaderia/', views.TransferirMercaderia.as_view(), name='transferir_mercaderia'),
     path('ajuste-inventario/', views.AjusteInventario.as_view(), name='ajuste_inventario'),
     path('transferencia/<int:pk>/pdf/', views.descargar_pdf_transferencia, name='pdf_transferencia'),
+    # Reportes
     path('reportes-inventario/', views.ReportesAnaliticos.as_view(), name='reportes_inventario'),
+    path('reportes/utilidades/', views.ReporteUtilidadesView.as_view(), name='reportes_utilidades'),
     
     # Compras a Proveedores
     path('compras/historial/', views.ListarFacturasCompraView.as_view(), name='listar_compras'),
