@@ -601,6 +601,8 @@ class Producto(models.Model):
     )
     categoria = models.CharField(max_length=20, choices=decisiones)
     categoria_real = models.ForeignKey('CategoriaProducto', on_delete=models.SET_NULL, null=True, blank=True, help_text='Categoría real del producto')
+    medida_real = models.ForeignKey('Medida', on_delete=models.SET_NULL, null=True, blank=True, help_text='Unidad de medida real del producto')
+    linea = models.ForeignKey('Linea', on_delete=models.SET_NULL, null=True, blank=True, help_text='Línea a la que pertenece el producto')
     iva = models.CharField(max_length=10, choices=tiposIVA)
     costo_actual = models.DecimalField(max_digits=12, decimal_places=4, blank=True, null=True, default=0)
     costo_ultima_compra = models.DecimalField(max_digits=12, decimal_places=4, blank=True, null=True, default=0, help_text='Costo registrado en la última factura de compra')
@@ -5094,6 +5096,46 @@ class DetalleFacturaCompra(models.Model):
         return f"{self.cantidad} x {self.producto.descripcion}"
 
 # ----------------------------- ATRIBUTOS Y CATEGORÍAS -------------------------------
+
+class Medida(models.Model):
+    empresa = models.ForeignKey(
+        'Empresa',
+        on_delete=models.CASCADE,
+        related_name='medidas',
+        null=True,
+        blank=True
+    )
+    descripcion = models.CharField(max_length=100)
+    descripcion_corta = models.CharField(max_length=20)
+    
+    objects = TenantManager()
+
+    _unsafe_objects = models.Manager()
+
+    def __str__(self):
+        if self.descripcion_corta:
+            return f"{self.descripcion} ({self.descripcion_corta})"
+        return self.descripcion
+
+class Linea(models.Model):
+    empresa = models.ForeignKey(
+        'Empresa',
+        on_delete=models.CASCADE,
+        related_name='lineas',
+        null=True,
+        blank=True
+    )
+    descripcion = models.CharField(max_length=100)
+    descripcion_corta = models.CharField(max_length=20, blank=True, null=True)
+    
+    objects = TenantManager()
+    _unsafe_objects = models.Manager()
+
+    def __str__(self):
+        if self.descripcion_corta:
+            return f"{self.descripcion} ({self.descripcion_corta})"
+        return self.descripcion
+
 class CategoriaProducto(models.Model):
     empresa = models.ForeignKey('Empresa', on_delete=models.CASCADE)
     nombre = models.CharField(max_length=100)

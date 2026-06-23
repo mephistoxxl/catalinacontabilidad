@@ -95,9 +95,12 @@ class ProductoFormulario(forms.ModelForm):
 
     class Meta:
         model = Producto
-        fields = ['codigo', 'codigo_barras', 'descripcion', 'precio', 'precio2', 'categoria', 'categoria_real', 'tiene_inventario', 'maneja_lotes', 'es_kit', 'disponible', 'stock_minimo', 'iva', 'costo_actual', 'imagen']
+        fields = ['codigo', 'codigo_barras', 'descripcion', 'precio', 'precio2', 'categoria_real', 'linea', 'medida_real', 'tiene_inventario', 'maneja_lotes', 'es_kit', 'disponible', 'stock_minimo', 'iva', 'costo_actual', 'imagen']
         labels = {
             'descripcion': 'Descripción',
+            'categoria_real': 'Categoría',
+            'linea': 'Línea',
+            'medida_real': 'Unidad de Medida',
             'tiene_inventario': '¿Tiene inventario?',
             'maneja_lotes': '¿Maneja Lotes (Caducidad)?',
             'es_kit': '¿Es un Kit/Combo?',
@@ -111,8 +114,9 @@ class ProductoFormulario(forms.ModelForm):
             'codigo': forms.TextInput(attrs={'placeholder': 'Código del producto', 'id': 'codigo', 'class': 'form-control'}),
             'codigo_barras': forms.TextInput(attrs={'placeholder': 'Código de barras del producto', 'id': 'codigo_barras', 'class': 'form-control'}),
             'descripcion': forms.TextInput(attrs={'placeholder': 'Descripción', 'id': 'descripcion', 'class': 'form-control'}),
-            'categoria': forms.Select(attrs={'class': 'form-control', 'id': 'categoria'}),
             'categoria_real': forms.Select(attrs={'class': 'form-control', 'id': 'categoria_real'}),
+            'linea': forms.Select(attrs={'class': 'form-control', 'id': 'linea'}),
+            'medida_real': forms.Select(attrs={'class': 'form-control', 'id': 'medida_real'}),
             'tiene_inventario': forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'tiene_inventario'}),
             'maneja_lotes': forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'maneja_lotes'}),
             'es_kit': forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'es_kit'}),
@@ -139,7 +143,10 @@ class ProductoFormulario(forms.ModelForm):
         self.empresa = empresa
         super(ProductoFormulario, self).__init__(*args, **kwargs)
         if self.empresa:
-            self.fields['categoria_real'].queryset = CategoriaProducto.objects.filter(empresa_id=self.empresa.id)
+            self.fields['categoria_real'].queryset = CategoriaProducto._unsafe_objects.filter(empresa_id=self.empresa.id)
+            from .models import Medida, Linea
+            self.fields['linea'].queryset = Linea._unsafe_objects.filter(empresa_id=self.empresa.id)
+            self.fields['medida_real'].queryset = Medida._unsafe_objects.filter(empresa_id=self.empresa.id)
             
         if self.instance.pk:
             # El formulario se utiliza para editar un producto existente
@@ -1506,6 +1513,9 @@ class SecuenciaFormulario(forms.ModelForm):
         ]
         labels = {
             'descripcion': 'Descripción',
+            'categoria_real': 'Categoría',
+            'linea': 'Línea',
+            'medida_real': 'Unidad de Medida',
             'tipo_documento': 'Tipo de Documento',
             'secuencial': 'Secuencial',
             'establecimiento': 'Establecimiento',

@@ -271,7 +271,10 @@ urlpatterns = [
     
     # Compras a Proveedores
     path('compras/historial/', views.ListarFacturasCompraView.as_view(), name='listar_compras'),
-    path('compras/registrar/', views.RegistrarFacturaCompraView.as_view(), name='registrar_compra'),
+    path('compras/ingresar/', views.RegistrarFacturaCompraView.as_view(), name='registrar_compra'),
+    path('compras/medidas/', views.GestionarMedidasView.as_view(), name='gestionar_medidas'),
+    path('compras/lineas/', views.GestionarLineasView.as_view(), name='gestionar_lineas'),
+    path('compras/lineas/eliminar/<int:id>/', views.eliminar_linea, name='eliminar_linea'),
     
     # Categorías y Atributos Dinámicos
     path('catalogo/categorias/', views.GestionarCategoriasView.as_view(), name='gestionar_categorias'),
