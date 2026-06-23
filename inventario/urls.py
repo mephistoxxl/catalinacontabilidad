@@ -275,6 +275,12 @@ urlpatterns = [
     path('compras/medidas/', views.GestionarMedidasView.as_view(), name='gestionar_medidas'),
     path('compras/lineas/', views.GestionarLineasView.as_view(), name='gestionar_lineas'),
     path('compras/lineas/eliminar/<int:id>/', views.eliminar_linea, name='eliminar_linea'),
+
+    # Tesorería: Cuentas por Cobrar
+    path('tesoreria/cxc/', views.ListarCxCView.as_view(), name='listar_cxc'),
+    path('tesoreria/cxc/cliente/<int:cliente_id>/', views.DetalleCxCView.as_view(), name='detalle_cxc'),
+    path('tesoreria/cxc/abonar/', views.RegistrarAbonoCxCView.as_view(), name='registrar_abono_cxc'),
+
     
     # Categorías y Atributos Dinámicos
     path('catalogo/categorias/', views.GestionarCategoriasView.as_view(), name='gestionar_categorias'),
