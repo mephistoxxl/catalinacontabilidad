@@ -1573,10 +1573,6 @@ async function agregarProducto() {
     let precioConIva = precio * (1 + ivaPercent);
     let totalConIva = cantidad * precioConIva;
     
-    // Redondear
-    precioConIva = Math.round(precioConIva * 100) / 100;
-    totalConIva = Math.round(totalConIva * 100) / 100;
-    
     // Agregar al array de productos
     const productoData = {
         id: contadorProductos++,
@@ -1776,9 +1772,9 @@ function actualizarPrecioProducto(productoId, nuevoPrecio) {
     console.log(`✅ Producto encontrado. Precio anterior: ${p.precio}, nuevo: ${nuevoPrecio}`);
     
     p.precio = nuevoPrecio;
-    p.precioConIva = Math.round((nuevoPrecio * (1 + p.ivaPercent)) * 100) / 100;
+    p.precioConIva = nuevoPrecio * (1 + p.ivaPercent);
     p.subtotal = p.precio * p.cantidad;
-    p.totalConIva = Math.round((p.precioConIva * p.cantidad) * 100) / 100;
+    p.totalConIva = p.precioConIva * p.cantidad;
     
     console.log(`📊 Después de actualización: precio=${p.precio}, precioConIva=${p.precioConIva}, ivaCodigo=${p.ivaCodigo}`);
     
@@ -1804,9 +1800,9 @@ function actualizarIVAProducto(productoId, nuevoIVACodigo) {
     const ivaMap = { '0': 0, '2': 0.12, '4': 0.15, '5': 0.05, '6': 0, '7': 0, '8': 0.08 };
     p.ivaPercent = ivaMap[nuevoIVACodigo] || 0;
     p.ivaCodigo = nuevoIVACodigo;
-    p.precioConIva = Math.round((p.precio * (1 + p.ivaPercent)) * 100) / 100;
+    p.precioConIva = p.precio * (1 + p.ivaPercent);
     p.subtotal = p.precio * p.cantidad;
-    p.totalConIva = Math.round((p.precioConIva * p.cantidad) * 100) / 100;
+    p.totalConIva = p.precioConIva * p.cantidad;
     
     console.log(`📊 Después de actualización IVA: ivaCodigo=${p.ivaCodigo}, ivaPercent=${p.ivaPercent}, precioConIva=${p.precioConIva}`);
     
@@ -1856,7 +1852,7 @@ function actualizarCantidad(productoId, nuevaCantidad) {
     const cantidad = Math.max(1, parseInt(nuevaCantidad, 10) || 1);
     p.cantidad = cantidad;
     p.subtotal = p.precio * cantidad;
-    p.totalConIva = Math.round((p.precioConIva * cantidad) * 100) / 100;
+    p.totalConIva = p.precioConIva * cantidad;
     
     // Actualizar UI de la fila
     const fila = document.querySelector(`tr[data-producto-id="${productoId}"]`);
@@ -2441,9 +2437,9 @@ function sincronizarProductosDesdeTablaAntesDeEnviar() {
         }
 
         const ivaPercent = Number(producto.ivaPercent || 0);
-        producto.precioConIva = Math.round((producto.precio * (1 + ivaPercent)) * 100) / 100;
+        producto.precioConIva = producto.precio * (1 + ivaPercent);
         producto.subtotal = producto.precio * producto.cantidad;
-        producto.totalConIva = Math.round((producto.precioConIva * producto.cantidad) * 100) / 100;
+        producto.totalConIva = producto.precioConIva * producto.cantidad;
 
         actualizarFilaUI(productoId, producto);
     });

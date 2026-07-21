@@ -717,10 +717,6 @@ async function agregarProducto() {
     let totalConIva = cantidad * precioConIva;
     console.log('   Total con IVA (antes redondeo):', totalConIva);
     
-    // Paso 3: Redondear cada valor paso a paso (igual que Django ROUND_HALF_UP)
-    precioConIva = Math.round(precioConIva * 100) / 100;
-    totalConIva = Math.round(totalConIva * 100) / 100;
-    
     console.log('✅ RESULTADO FINAL JAVASCRIPT:');
     console.log('   Precio con IVA (redondeado):', precioConIva);
     console.log('   Total con IVA (redondeado):', totalConIva);
@@ -848,7 +844,7 @@ function actualizarCantidad(productoId, nuevaCantidad) {
     const cantidad = Math.max(1, parseInt(nuevaCantidad, 10) || 1);
     p.cantidad = cantidad;
     p.subtotal = p.precio * cantidad;
-    p.totalConIva = Math.round((p.precioConIva * cantidad) * 100) / 100;
+    p.totalConIva = p.precioConIva * cantidad;
     // Actualizar UI de la fila
     const fila = document.querySelector(`tr[data-producto-id="${productoId}"]`);
     if (fila) {
